@@ -1,21 +1,25 @@
 import { useRef, useState } from 'react'
 import type { FurnitureConfig, FurnitureType } from '../types'
-import { COLORS } from '../types'
+import { COLORS, FABRICS } from '../types'
 import { getTemplate, TEMPLATES } from '../templates'
 import { analyzeDescription, analyzePhoto, estimateFromRatio, FIELD_KEYS, type AnalyzeResult, type FieldKey, type PhotoResult } from '../lib/ai'
 
 const LABELS: Record<FieldKey, string> = {
-  type: 'Type', back: 'Back', dividers: 'Dividers', front: 'Front',
+  type: 'Type', back: 'Back', dividers: 'Dividers', front: 'Front', sofaShape: 'Shape', seats: 'Seats', armrests: 'Armrests', fabric: 'Fabric',
   customer: 'Customer', height: 'Height', width: 'Width', depth: 'Depth', ceiling: 'Ceiling', thickness: 'DSP',
   color: 'Color', doors: 'Doors', shelves: 'Shelves', drawers: 'Drawers', hanging: 'Hanging',
 }
 /** What a photo can tell us — never dimensions. */
 const PHOTO_KEYS: FieldKey[] = ['type', 'doors', 'drawers', 'shelves', 'dividers', 'hanging', 'front', 'color']
+const SOFA_PHOTO_KEYS: FieldKey[] = ['type', 'sofaShape', 'seats', 'armrests', 'fabric']
+const SOFA_SKIP: FieldKey[] = ['ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front']
+const CABINET_SKIP: FieldKey[] = ['sofaShape', 'seats', 'armrests', 'fabric']
 
 const fmt = (k: FieldKey, v: unknown) =>
   k === 'type' ? TEMPLATES[v as FurnitureType].label
   : k === 'front' ? (v === 'glass' ? 'sliding glass' : 'open')
   : k === 'color' ? COLORS[v as keyof typeof COLORS].label
+  : k === 'fabric' ? FABRICS[v as keyof typeof FABRICS].label
   : k === 'hanging' || k === 'back' ? (v ? 'yes' : 'no')
   : ['height', 'width', 'depth', 'ceiling', 'thickness'].includes(k) ? `${v} mm` : String(v)
 
@@ -51,7 +55,10 @@ export default function AnalyzePanel({ cfg, onApply }: { cfg: FurnitureConfig; o
   }
 
   const fields = res?.r.fields
-  const keys = res?.kind === 'photo' ? PHOTO_KEYS : FIELD_KEYS
+  const resType = res?.r.fields.type ?? null
+  const keys = res?.kind === 'photo'
+    ? (resType === 'sofa' ? SOFA_PHOTO_KEYS : PHOTO_KEYS)
+    : FIELD_KEYS.filter((k) => !resType || !(resType === 'sofa' ? SOFA_SKIP : CABINET_SKIP).includes(k))
   const detected = fields ? keys.filter((k) => fields[k] !== null) : []
   const missing = fields ? keys.filter((k) => fields[k] === null) : []
   const supported = res?.kind !== 'photo' || res.r.supported
@@ -68,6 +75,7 @@ export default function AnalyzePanel({ cfg, onApply }: { cfg: FurnitureConfig; o
     const patch = Object.fromEntries(Object.entries(res.r.fields).filter(([, v]) => v !== null)) as Partial<FurnitureConfig>
     // A new type first loads its defaults; extracted values then override them.
     const full: Partial<FurnitureConfig> = typeChanged ? { ...getTemplate(targetType).defaults, ...patch } : patch
+    if (targetType === 'sofa' && patch.seats) full.cushions = patch.seats // one back cushion per seat
     if (est && useEstimate) {
       Object.assign(full, est)
       full.description = `${cfg.description}${cfg.description ? '\n' : ''}[Size estimated from photo — measure on site]`

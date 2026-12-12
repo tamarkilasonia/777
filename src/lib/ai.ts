@@ -1,5 +1,5 @@
 import type { ColorKey, FurnitureType, WardrobeConfig } from '../types'
-import { COLORS } from '../types'
+import { COLORS, FABRICS, type FabricKey } from '../types'
 import { detectType, TEMPLATES } from '../templates'
 import { generateJSON, hasKey } from './gemini'
 import { resizeImage } from './image'
@@ -11,8 +11,8 @@ import { resizeImage } from './image'
  * Local demo only: VITE_ env vars are bundled into the client.
  */
 
-export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front'
-export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front']
+export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front' | 'sofaShape' | 'seats' | 'armrests' | 'fabric'
+export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front', 'sofaShape', 'seats', 'armrests', 'fabric']
 export type Extracted = { [K in FieldKey]: WardrobeConfig[K] | null }
 
 export interface AnalyzeResult {
@@ -21,6 +21,26 @@ export interface AnalyzeResult {
   model?: string
   note?: string
 }
+
+const SOFA_KEYS: FieldKey[] = ['sofaShape', 'seats', 'armrests', 'fabric']
+const CABINET_KEYS: FieldKey[] = ['ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front']
+
+/** Drop fields that do not belong to the detected type (e.g. fabric on a wardrobe, doors on a sofa). */
+export function pruneForType(f: Extracted): Extracted {
+  if (!f.type) return f
+  const drop = f.type === 'sofa' ? CABINET_KEYS : SOFA_KEYS
+  return { ...f, ...Object.fromEntries(drop.map((k) => [k, null])) }
+}
+
+const FABRIC_WORDS: [RegExp, FabricKey][] = [
+  [/green|მწვან/, 'green'],
+  [/beige|cream|ბეჟ|კრემისფერ/, 'beige'],
+  [/blue|navy|ლურჯ|ცისფერ/, 'blue'],
+  [/terracotta|rust|ტერაკოტ|აგურისფერ/, 'terracotta'],
+  [/anthracite|charcoal|black|ანტრაციტ|შავ|მუქი ნაცრ/, 'anthracite'],
+  [/gr[ae]y|ნაცრისფერ|რუხ/, 'grey'],
+]
+const asFabric = (v: unknown): FabricKey | null => (typeof v === 'string' && v in FABRICS ? (v as FabricKey) : null)
 
 const empty = (): Extracted => Object.fromEntries(FIELD_KEYS.map((k) => [k, null])) as Extracted
 
@@ -34,7 +54,7 @@ const toInt = (v: unknown): number | null => (typeof v === 'number' && Number.is
 
 const PROMPT = `You extract wardrobe order data from a description written in Georgian or English.
 Return ONLY JSON with exactly these keys:
-{"type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|null,
+{"type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"sofa"|null,
  "customer": string|null,
  "height": {"value": number, "unit": "mm"|"cm"|"m"}|null,
  "width": {"value": number, "unit": "mm"|"cm"|"m"}|null,
@@ -44,10 +64,13 @@ Return ONLY JSON with exactly these keys:
  "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
  "doors": integer|null, "shelves": integer|null, "drawers": integer|null,
  "hanging": boolean|null, "back": boolean|null, "dividers": integer|null,
- "front": "open"|"glass"|null}
+ "front": "open"|"glass"|null,
+ "sofaShape": "straight"|"curved"|null, "seats": integer|null, "armrests": "rounded"|"square"|null,
+ "fabric": "grey"|"beige"|"green"|"blue"|"anthracite"|"terracotta"|null}
 Rules: copy values exactly as written, with the unit as written (bare numbers for sizes = "mm").
 "AxBxC" means height x width x depth. thickness = DSP board thickness in mm.
-type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk (მაგიდა), bookshelf (სტელაჟი).
+type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk (მაგიდა), bookshelf (სტელაჟი), sofa (დივანი).
+Sofa only: sofaShape (curved = მრგვალი/მოხრილი), seats = number of seats (e.g. "3-seater", "3 ადგილიანი"), fabric colour (green = მწვანე, beige = ბეჟი, blue = ლურჯი); for a sofa leave "color" null.
 back = whether a back panel is wanted (bookshelf), only if stated. dividers = number of vertical dividers, only if stated.
 front = "glass" for sliding glass doors (მინის / სრიალა კარები), "open" only if explicitly open; else null.
 hanging = true if a hanging rail / clothes hanging section is mentioned, false only if explicitly excluded.
@@ -73,8 +96,12 @@ async function callGemini(text: string): Promise<{ fields: Extracted; model: str
   out.back = typeof j.back === 'boolean' ? j.back : null
   out.dividers = toInt(j.dividers)
   out.front = j.front === 'glass' || j.front === 'open' ? j.front : null
+  out.sofaShape = j.sofaShape === 'curved' || j.sofaShape === 'straight' ? j.sofaShape : null
+  out.seats = toInt(j.seats)
+  out.armrests = j.armrests === 'rounded' || j.armrests === 'square' ? j.armrests : null
+  out.fabric = asFabric(j.fabric)
   out.type = typeof j.type === 'string' && j.type in TEMPLATES ? (j.type as FurnitureType) : null
-  return { fields: out, model }
+  return { fields: pruneForType(out), model }
 }
 
 /* ---------- Regex fallback (Demo Mode) ---------- */
@@ -92,7 +119,7 @@ const findNum = (text: string, words: string[]): number | null => {
 const findCount = (text: string, words: string[]): number | null => {
   for (const w of words) {
     // allow one adjective between number and noun: "2 vertical dividers", "2 ვერტიკალური ტიხარი"
-    const m = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?(?:(?:vertical|internal|adjustable|ვერტიკალური|შიდა)\\s+)?${w}`, 'i')) ?? text.match(new RegExp(`${w}\\s*[:\\-]?\\s*(\\d+)`, 'i'))
+    const m = text.match(new RegExp(`(\\d+)\\s*-?\\s*(?:x\\s*)?(?:(?:vertical|internal|adjustable|ვერტიკალური|შიდა)\\s+)?${w}`, 'i')) ?? text.match(new RegExp(`${w}\\s*[:\\-]?\\s*(\\d+)`, 'i'))
     if (m) return Number(m[1])
   }
   return null
@@ -137,7 +164,14 @@ export function regexParse(text: string): Extracted {
   out.color = colors.find(([re]) => re.test(t))?.[1] ?? null
   const cust = text.match(/(?:customer|client|კლიენტი|შემკვეთი)\s*[:\-]?\s*([^\n,.;]+)/i)
   out.customer = cust ? cust[1].trim() : null
-  return out
+  // sofa
+  if (/curved|round(ed)? sofa|semi-?circular|მრგვალ|მოხრილ|რკალ/.test(t)) out.sofaShape = 'curved'
+  else if (/straight|სწორი/.test(t)) out.sofaShape = 'straight'
+  out.seats = findCount(t, ['seater', 'seats?', 'ადგილიანი', 'ადგილი', 'ადგილ'])
+  if (/square arm|კვადრატული სახელურ|სწორკუთხა სახელურ/.test(t)) out.armrests = 'square'
+  else if (/round(ed)? arm|მომრგვალებული სახელურ/.test(t)) out.armrests = 'rounded'
+  out.fabric = FABRIC_WORDS.find(([re]) => re.test(t))?.[1] ?? null
+  return pruneForType(out)
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -173,13 +207,16 @@ export interface PhotoResult {
 const PHOTO_PROMPT = `You see a photo of a piece of furniture, plus an optional employee description (Georgian or English).
 Return ONLY JSON with exactly these keys:
 {"object": string (short English name of the main object, e.g. "wardrobe", "sofa"),
- "type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"other",
+ "type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"sofa"|"other",
  "doors": integer|null, "drawers": integer|null, "shelves": integer|null, "dividers": integer|null,
  "hanging": boolean|null, "front": "open"|"hinged"|"sliding_glass"|null, "mirror": boolean|null,
  "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
+ "sofaShape": "straight"|"curved"|null, "seats": integer|null, "armrests": "rounded"|"square"|null,
+ "fabric": "grey"|"beige"|"green"|"blue"|"anthracite"|"terracotta"|null,
  "ratio": {"h": number, "w": number, "d": number}|null}
 Rules:
-- type: chest = chest of drawers; kitchen = kitchen base cabinet; bookshelf = shelving unit / bookcase; "other" for anything else (sofa, bed, chair, ...).
+- type: chest = chest of drawers; kitchen = kitchen base cabinet; bookshelf = shelving unit / bookcase; sofa = upholstered sofa/couch; "other" for anything else (bed, chair, armchair, table lamp, ...).
+- Sofa only: sofaShape, seats (seat cushions / places), armrests, fabric = closest colour; doors/shelves/color = null.
 - Count only what is clearly visible. Not visible or unsure = null. Never guess.
 - shelves = total visible shelves; dividers = vertical internal partitions; hanging = clothes rail visible.
 - front: open (no doors), hinged (swing doors), sliding_glass (sliding glass doors).
@@ -215,6 +252,10 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     fields.dividers = count(j.dividers)
     fields.hanging = asBool(j.hanging)
     fields.color = asColor(j.color)
+    fields.sofaShape = j.sofaShape === 'curved' || j.sofaShape === 'straight' ? j.sofaShape : null
+    fields.seats = count(j.seats)
+    fields.armrests = j.armrests === 'rounded' || j.armrests === 'square' ? j.armrests : null
+    fields.fabric = asFabric(j.fabric)
     const notes: string[] = []
     if (j.front === 'sliding_glass') fields.front = 'glass'
     else if (j.front === 'open') fields.front = 'open'
@@ -229,7 +270,7 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     if (mirror) notes.push('Mirror detected — not modelled yet; add it to the order note.')
     const r = j.ratio && typeof j.ratio === 'object' ? j.ratio : null
     const ratio = r && posNum(r.h) && posNum(r.w) && posNum(r.d) ? { h: r.h, w: r.w, d: r.d } : null
-    return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields, mirror, hinged, ratio, notes }
+    return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields: pruneForType(fields), mirror: type === 'sofa' ? null : mirror, hinged: hinged && type !== 'sofa', ratio, notes }
   } catch (e) {
     return demo(`AI error: ${errMsg(e)} — photo not analysed; fields from the description (demo parser).`)
   }

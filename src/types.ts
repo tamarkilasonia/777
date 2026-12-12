@@ -8,7 +8,18 @@ export const COLORS: Record<ColorKey, { label: string; hex: string }> = {
   walnut: { label: 'Walnut', hex: '#6e4b32' },
 }
 
-export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf'
+export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf' | 'sofa'
+
+export type FabricKey = 'grey' | 'beige' | 'green' | 'blue' | 'anthracite' | 'terracotta'
+
+export const FABRICS: Record<FabricKey, { label: string; hex: string }> = {
+  grey: { label: 'Grey', hex: '#9ca3af' },
+  beige: { label: 'Beige', hex: '#d6c4a3' },
+  green: { label: 'Green', hex: '#5f7f62' },
+  blue: { label: 'Blue', hex: '#4f6d9a' },
+  anthracite: { label: 'Anthracite', hex: '#44474d' },
+  terracotta: { label: 'Terracotta', hex: '#b5654a' },
+}
 
 export interface FurnitureConfig {
   type: FurnitureType
@@ -27,6 +38,13 @@ export interface FurnitureConfig {
   back: boolean // optional back panel (bookshelf)
   dividers: number // vertical dividers (bookshelf)
   front: FrontType // bookshelf front: open or sliding glass
+  // sofa (upholstered)
+  seats: number
+  cushions: number // back cushions
+  sofaShape: 'straight' | 'curved'
+  armrests: 'rounded' | 'square'
+  fabric: FabricKey
+  doorWidth: number // mm, narrowest door on the delivery route
 }
 
 export type FrontType = 'open' | 'glass'
@@ -51,6 +69,12 @@ export const DEFAULT_CONFIG: FurnitureConfig = {
   back: true,
   dividers: 0,
   front: 'open',
+  seats: 3,
+  cushions: 3,
+  sofaShape: 'straight',
+  armrests: 'rounded',
+  fabric: 'grey',
+  doorWidth: 800,
 }
 
 export interface Prices {
@@ -62,9 +86,13 @@ export interface Prices {
   slide: number // GEL / pair
   glass: number // GEL / m2 (illustrative)
   track: number // GEL / m (illustrative)
+  plywood: number // GEL / m2 (sofa frame, illustrative)
+  foam: number // GEL / m3 (illustrative)
+  fabric: number // GEL / m2 (illustrative)
+  leg: number // GEL / pc (illustrative)
 }
 
-export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20, glass: 60, track: 15 }
+export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20, glass: 60, track: 15, plywood: 30, foam: 300, fabric: 25, leg: 10 }
 
 export interface Part {
   id: string
@@ -73,7 +101,7 @@ export interface Part {
   L: number // mm
   W: number // mm
   t: number // mm
-  material: 'DSP' | 'HDF' | 'Glass'
+  material: 'DSP' | 'HDF' | 'Glass' | 'Plywood' | 'Foam'
   edgePerPiece: number // mm of edge banding per piece
   edgeNote: string
 }

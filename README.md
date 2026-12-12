@@ -18,7 +18,9 @@ available stable "flash" model via models.list and shows its name in the header 
   from the ratio is offered, labelled "estimated — measure on site". Unsupported objects (e.g. sofa) leave the form unchanged.
 Without a key or on an API error: short error + built-in regex parser ("Demo Mode").
 
-Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&open=1` (all doors and drawers open), `&front=glass` (bookshelf with sliding glass).
+Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&open=1` (all doors and drawers open), `&front=glass` (bookshelf with sliding glass), `?type=sofa&sofaShape=curved&fabric=green`, `&panels=none|left|right` (collapse side panels).
+
+Furniture types live in `src/templates/` (wardrobe, chest, kitchen, desk, bookshelf, sofa — the sofa is an upholstered concept with a rough estimate).
 
 Code map: `src/lib/calc.ts` (construction + BOM + cost), `checks.ts`, `cutting.ts`, `optimize.ts`, `ai.ts`.
 AI only extracts fields from text; all dimensions, costs and cutting are deterministic.

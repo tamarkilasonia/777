@@ -63,6 +63,13 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
     { label: 'Drawer slides', qty: slides, unit: 'pair', price: prices.slide, total: slides * prices.slide },
     { label: 'Glass 4 mm (illustrative)', qty: r2(glassArea), unit: 'm²', price: prices.glass, total: glassArea * prices.glass },
     { label: 'Aluminium track (illustrative)', qty: r2(trackM), unit: 'm', price: prices.track, total: trackM * prices.track },
+    // upholstered (rough, illustrative)
+    ...(['plywood', 'foam', 'fabric', 'leg'] as const).map((k) => {
+      const item = hardware.find((h) => h.price === k)
+      const qty = count(k)
+      const label = { plywood: 'Plywood frame (rough)', foam: 'Foam (rough)', fabric: 'Fabric +15% waste (rough)', leg: 'Legs' }[k]
+      return { label, qty: k === 'foam' ? Math.round(qty * 1000) / 1000 : r2(qty), unit: item?.unit ?? '', price: prices[k], total: qty * prices[k] }
+    }),
   ].filter((l) => l.qty > 0)
   const total = lines.reduce((s, l) => s + l.total, 0)
 

@@ -28,6 +28,34 @@ const DEMO: WardrobeConfig = {
 
 const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&open=1
 const urlType = params.get('type') as FurnitureType | null
+const URL_OPTS = ['front', 'sofaShape', 'armrests', 'fabric'] as const // e.g. ?type=sofa&sofaShape=curved&fabric=green
+
+/** Chevron on the inner edge of a side panel: collapses it. */
+function EdgeToggle({ side, onClick }: { side: 'left' | 'right'; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      title="Collapse panel"
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 shadow-sm hover:text-teal-700 ${side === 'left' ? 'sticky top-2 z-10 float-right -mb-7 mr-2 mt-2' : 'mb-1'}`}
+    >
+      {side === 'left' ? '‹' : '›'}
+    </button>
+  )
+}
+
+/** Thin strip shown instead of a collapsed panel: expands it. */
+function CollapsedStrip({ side, onOpen }: { side: 'left' | 'right'; onOpen: () => void }) {
+  return (
+    <button
+      onClick={onOpen}
+      title={side === 'left' ? 'Show order form' : 'Show results'}
+      className={`flex w-7 shrink-0 flex-col items-center gap-2 bg-white pt-3 text-xs text-slate-500 hover:bg-teal-50 hover:text-teal-700 ${side === 'left' ? 'border-r' : 'border-l'} border-slate-200`}
+    >
+      <span>{side === 'left' ? '›' : '‹'}</span>
+      <span className="[writing-mode:vertical-rl]">{side === 'left' ? 'Order form' : 'Results'}</span>
+    </button>
+  )
+}
 
 function AiBadge() {
   const s = useAiStatus()
@@ -42,10 +70,17 @@ function AiBadge() {
 
 export default function App() {
   const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () =>
-    urlType && urlType in TEMPLATES ? { ...withType(DEFAULT_CONFIG, urlType), ...(params.get('front') === 'glass' ? { front: 'glass' as const } : {}) } : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
+    urlType && urlType in TEMPLATES
+      ? sanitize({ ...withType(DEFAULT_CONFIG, urlType), ...Object.fromEntries(URL_OPTS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])) })
+      : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
   )
   const [prices, setPrices] = usePersisted<Prices>('furniai.prices', () => load('furniai.prices', DEFAULT_PRICES))
   const [orders, setOrders] = usePersisted<SavedOrder[]>('furniai.orders', () => loadArray<SavedOrder>('furniai.orders'))
+  // ?panels=none|left|right (demo deep link) overrides the remembered panel state
+  const [panels, setPanels] = usePersisted('furniai.panels', () => {
+    const p = params.get('panels')
+    return p ? { left: p === 'left', right: p === 'right' } : load('furniai.panels', { left: true, right: true })
+  })
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'parts')
   const [modal, setModal] = useState<'prices' | 'orders' | null>(null)
   const [toast, setToast] = useState('')
@@ -54,7 +89,8 @@ export default function App() {
   const safe = useMemo(() => sanitize(cfg), [cfg])
   const est = useMemo(() => estimate(safe, prices), [safe, prices])
   const checks = useMemo(() => runChecks(safe, est), [safe, est])
-  const opt = useMemo(() => findOptimization(safe, prices), [safe, prices])
+  const upholstered = !!TEMPLATES[safe.type].upholstered
+  const opt = useMemo(() => (upholstered ? null : findOptimization(safe, prices)), [safe, prices, upholstered])
   const invalid = Object.keys(hardErrors(errors)).length > 0
 
   const update = (patch: Partial<WardrobeConfig>) => setCfg((c) => ({ ...c, ...patch }))
@@ -104,18 +140,20 @@ export default function App() {
         </header>
 
         <main className="flex min-h-0 flex-1">
-          <aside className="w-80 shrink-0 overflow-y-auto border-r border-slate-200 bg-slate-50/60">
+          {!panels.left && <CollapsedStrip side="left" onOpen={() => setPanels((p) => ({ ...p, left: true }))} />}
+          <aside className={`relative w-80 shrink-0 overflow-y-auto border-r border-slate-200 bg-slate-50/60 ${panels.left ? '' : 'hidden'}`}>
+            <EdgeToggle side="left" onClick={() => setPanels((p) => ({ ...p, left: false }))} />
             <OrderForm cfg={cfg} errors={errors} onChange={update} />
           </aside>
 
           <section className="relative min-w-0 flex-1">
-            <Viewer3D cfg={safe} />
+            <Viewer3D cfg={safe} onDetails={panels.left && panels.right ? undefined : () => setPanels({ left: true, right: true })} />
             <div className="absolute left-3 top-3 flex flex-col gap-1.5">
               <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur">
                 <div className="text-[11px] text-slate-400">Estimate</div>
                 <div className="text-lg font-bold text-teal-700">{gel(est.total)}</div>
                 <div className="text-[11px] text-slate-500">
-                  {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} mm · {est.plan.sheetCount} sheet{est.plan.sheetCount === 1 ? '' : 's'}
+                  {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} mm · {upholstered ? 'rough estimate' : `${est.plan.sheetCount} sheet${est.plan.sheetCount === 1 ? '' : 's'}`}
                 </div>
               </div>
               {invalid && <div className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 ring-1 ring-red-200">Invalid inputs — showing nearest valid values</div>}
@@ -127,8 +165,9 @@ export default function App() {
             </div>
           </section>
 
-          <aside className="flex w-[460px] shrink-0 flex-col border-l border-slate-200 bg-slate-50/60">
-            <nav className="flex shrink-0 gap-1 border-b border-slate-200 bg-white px-2 pt-2">
+          <aside className={`relative w-[460px] shrink-0 flex-col border-l border-slate-200 bg-slate-50/60 ${panels.right ? 'flex' : 'hidden'}`}>
+            <nav className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 pt-2">
+              <EdgeToggle side="right" onClick={() => setPanels((p) => ({ ...p, right: false }))} />
               {tabs.map((t) => (
                 <button
                   key={t.id}
@@ -141,12 +180,13 @@ export default function App() {
               ))}
             </nav>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              {tab === 'parts' && <PartsCostTab est={est} onEditPrices={() => setModal('prices')} />}
+              {tab === 'parts' && <PartsCostTab est={est} upholstered={upholstered} onEditPrices={() => setModal('prices')} />}
               {tab === 'checks' && <ChecksTab checks={checks} onFix={update} />}
-              {tab === 'cutting' && <CuttingTab est={est} opt={opt} onApply={update} />}
+              {tab === 'cutting' && <CuttingTab est={est} opt={opt} onApply={update} upholstered={upholstered} />}
               {tab === 'production' && <ProductionSheet cfg={safe} est={est} checks={checks} onPrint={() => window.print()} />}
             </div>
           </aside>
+          {!panels.right && <CollapsedStrip side="right" onOpen={() => setPanels((p) => ({ ...p, right: true }))} />}
         </main>
 
         {toast && <div className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}

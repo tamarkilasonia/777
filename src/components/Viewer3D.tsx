@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { ContactShadows, Edges, OrbitControls } from '@react-three/drei'
+import { ContactShadows, Edges, OrbitControls, RoundedBox } from '@react-three/drei'
 import type { Group, Vector3 } from 'three'
 import type { FurnitureConfig } from '../types'
-import { COLORS } from '../types'
+import { COLORS, FABRICS } from '../types'
 import { getTemplate } from '../templates'
 import type { BoxShape, GroupShape, Shape } from '../templates/types'
 
@@ -18,11 +18,27 @@ interface Ctx {
   W: number
   D: number
   body: string
+  fabric: string
 }
 
 /** One box, positioned relative to an origin (mm) — the furniture centre or a group pivot. */
 function Box({ s, ctx, origin, hot }: { s: BoxShape; ctx: Ctx; origin: [number, number, number]; hot?: boolean }) {
   const metal = s.mat === 'metal'
+  if (s.round || s.mat === 'fabric' || s.mat === 'wood') {
+    const pos: [number, number, number] = [(s.x + s.w / 2 - origin[0]) * S, (s.y + s.h / 2 - origin[1]) * S, (s.z + s.d / 2 - origin[2]) * S]
+    const r = Math.min(s.round ?? 0, s.w / 2 - 1, s.h / 2 - 1, s.d / 2 - 1)
+    const mat = <meshStandardMaterial color={s.mat === 'wood' ? '#5b3b26' : s.mat === 'fabric' ? ctx.fabric : ctx.body} roughness={s.mat === 'fabric' ? 0.95 : 0.6} />
+    return r > 1 ? (
+      <RoundedBox args={[s.w * S, s.h * S, s.d * S]} radius={r * S} smoothness={4} position={pos} rotation={[0, s.rotY ?? 0, 0]} castShadow receiveShadow>
+        {mat}
+      </RoundedBox>
+    ) : (
+      <mesh position={pos} rotation={[0, s.rotY ?? 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[s.w * S, s.h * S, s.d * S]} />
+        {mat}
+      </mesh>
+    )
+  }
   if (s.mat === 'glass')
     return (
       <mesh position={[(s.x + s.w / 2 - origin[0]) * S, (s.y + s.h / 2 - origin[1]) * S, (s.z + s.d / 2 - origin[2]) * S]} renderOrder={1}>
@@ -113,7 +129,7 @@ function blockers(shapes: Shape[]): Record<string, string[]> {
 }
 
 function Furniture({ cfg, shapes, open, setOpen }: { cfg: FurnitureConfig; shapes: Shape[]; open: OpenMap; setOpen: (f: (o: OpenMap) => OpenMap) => void }) {
-  const ctx: Ctx = { W: cfg.width, D: cfg.depth, body: COLORS[cfg.color].hex }
+  const ctx: Ctx = { W: cfg.width, D: cfg.depth, body: COLORS[cfg.color].hex, fabric: FABRICS[cfg.fabric]?.hex ?? '#9ca3af' }
   const [hover, setHover] = useState<string | null>(null)
   const block = useMemo(() => blockers(shapes), [shapes])
   const slidingIds = useMemo(() => groupsOf(shapes).filter((g) => g.motion.type === 'slideX').map((g) => g.id), [shapes])
@@ -173,7 +189,7 @@ const allOpen = (shapes: Shape[]): OpenMap => {
   return Object.fromEntries(groups.filter((g) => g.motion.type !== 'slideX' || g.id === firstSliding).map((g) => [g.id, true]))
 }
 
-export default function Viewer3D({ cfg }: { cfg: FurnitureConfig }) {
+export default function Viewer3D({ cfg, onDetails }: { cfg: FurnitureConfig; onDetails?: () => void }) {
   const [view, setView] = useState<View>('3d')
   const [nonce, setNonce] = useState(0)
   const shapes = useMemo(() => getTemplate(cfg.type).get3D(cfg), [cfg])
@@ -216,6 +232,12 @@ export default function Viewer3D({ cfg }: { cfg: FurnitureConfig }) {
             <span className="mx-0.5 w-px bg-slate-200" />
             <button className={btn(false)} onClick={() => setOpen(allOpen(shapes))}>Open all</button>
             <button className={btn(false)} onClick={() => setOpen({})}>Close all</button>
+          </>
+        )}
+        {onDetails && (
+          <>
+            <span className="mx-0.5 w-px bg-slate-200" />
+            <button className={btn(true)} onClick={onDetails}>Details</button>
           </>
         )}
       </div>

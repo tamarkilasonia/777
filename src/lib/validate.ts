@@ -1,5 +1,5 @@
 import type { FurnitureConfig } from '../types'
-import { COLORS } from '../types'
+import { COLORS, FABRICS } from '../types'
 import { getTemplate, TEMPLATES } from '../templates'
 import type { Errors, NumKey } from '../templates/types'
 
@@ -16,15 +16,18 @@ const BASE: Record<NumKey, [number, number]> = {
   shelves: [0, 30],
   drawers: [0, 10],
   dividers: [0, 10],
+  seats: [1, 6],
+  cushions: [0, 10],
+  doorWidth: [500, 1500],
 }
-const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers']
+const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions']
 
 export const limitsFor = (c: FurnitureConfig): Record<NumKey, [number, number]> => ({ ...BASE, ...getTemplate(c.type).limits })
 
 export function validate(c: FurnitureConfig): Errors {
   const tpl = getTemplate(c.type)
   const lim = limitsFor(c)
-  const used = new Set<string>([...tpl.fields, 'thickness'])
+  const used = new Set<string>([...tpl.fields, ...(tpl.upholstered ? [] : ['thickness'])])
   const e: Errors = {}
   for (const k of Object.keys(lim) as NumKey[]) {
     if (!used.has(k)) continue
@@ -61,6 +64,9 @@ export function sanitize(c: FurnitureConfig): FurnitureConfig {
   }
   if (typeof out.back !== 'boolean') out.back = true
   if (out.front !== 'glass') out.front = 'open'
+  if (out.sofaShape !== 'curved') out.sofaShape = 'straight'
+  if (out.armrests !== 'square') out.armrests = 'rounded'
+  if (!(out.fabric in FABRICS)) out.fabric = 'grey'
   if (!(out.color in COLORS)) out.color = 'white'
   return getTemplate(out.type).sanitize?.(out) ?? out
 }

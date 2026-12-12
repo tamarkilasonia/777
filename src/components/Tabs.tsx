@@ -1,5 +1,5 @@
 import type { WardrobeConfig } from '../types'
-import { COLORS } from '../types'
+import { COLORS, FABRICS } from '../types'
 import { gel, type Estimate } from '../lib/calc'
 import type { Check } from '../lib/checks'
 import type { Optimization } from '../lib/optimize'
@@ -39,7 +39,8 @@ export function PartsTable({ est }: { est: Estimate }) {
   )
 }
 
-export function PartsCostTab({ est, onEditPrices }: { est: Estimate; onEditPrices: () => void }) {
+export function PartsCostTab({ est, onEditPrices, upholstered }: { est: Estimate; onEditPrices: () => void; upholstered?: boolean }) {
+  const hw = (k: string) => est.hardware.filter((h) => h.price === k).reduce((s, h) => s + h.qty, 0)
   const stat = (label: string, value: string) => (
     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
       <div className="text-[11px] text-slate-400">{label}</div>
@@ -49,12 +50,16 @@ export function PartsCostTab({ est, onEditPrices }: { est: Estimate; onEditPrice
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
-        {stat('DSP net', `${est.dspArea.toFixed(2)} m²`)}
-        {stat('HDF', `${est.hdfArea.toFixed(2)} m²`)}
-        {stat('Edge banding', `${est.edgeM.toFixed(1)} m`)}
-        {stat('Hinges', String(est.hinges))}
-        {stat('Handles', String(est.handles))}
-        {stat('Slide pairs', String(est.slides))}
+        {est.dspArea > 0 && stat('DSP net', `${est.dspArea.toFixed(2)} m²`)}
+        {est.hdfArea > 0 && stat('HDF', `${est.hdfArea.toFixed(2)} m²`)}
+        {est.edgeM > 0 && stat('Edge banding', `${est.edgeM.toFixed(1)} m`)}
+        {est.hinges > 0 && stat('Hinges', String(est.hinges))}
+        {est.handles > 0 && stat('Handles', String(est.handles))}
+        {est.slides > 0 && stat('Slide pairs', String(est.slides))}
+        {hw('plywood') > 0 && stat('Plywood (rough)', `${hw('plywood').toFixed(2)} m²`)}
+        {hw('foam') > 0 && stat('Foam (rough)', `${hw('foam').toFixed(2)} m³`)}
+        {hw('fabric') > 0 && stat('Fabric +15%', `${hw('fabric').toFixed(1)} m²`)}
+        {hw('leg') > 0 && stat('Legs', String(hw('leg')))}
         {est.glassArea > 0 && stat('Glass 4 mm', `${est.glassArea.toFixed(2)} m²`)}
         {est.hardware.some((h) => h.price === 'track') && stat('Track', `${est.hardware.filter((h) => h.price === 'track').reduce((s, h) => s + h.qty, 0).toFixed(2)} m`)}
       </div>
@@ -81,7 +86,11 @@ export function PartsCostTab({ est, onEditPrices }: { est: Estimate; onEditPrice
             </tr>
           </tbody>
         </table>
-        <p className="mt-2 text-[11px] text-slate-400">Estimate only. DSP billed by full sheets; labour, rail and screws not included.</p>
+        <p className="mt-2 text-[11px] text-slate-400">
+          {upholstered
+            ? 'Rough estimate for an upholstered concept — illustrative prices; springs, dacron and labour not included.'
+            : 'Estimate only. DSP billed by full sheets; labour, rail and screws not included.'}
+        </p>
       </div>
     </div>
   )
@@ -124,8 +133,16 @@ export function ChecksTab({ checks, onFix }: { checks: Check[]; onFix: (p: Parti
   )
 }
 
-export function CuttingTab({ est, opt, onApply }: { est: Estimate; opt: Optimization | null; onApply: (p: Partial<WardrobeConfig>) => void }) {
+export function CuttingTab({ est, opt, onApply, upholstered }: { est: Estimate; opt: Optimization | null; onApply: (p: Partial<WardrobeConfig>) => void; upholstered?: boolean }) {
   const { plan } = est
+  if (upholstered)
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+        <div className="mb-1 text-2xl">🛋️</div>
+        Not applicable for upholstered furniture.
+        <div className="mt-1 text-xs text-slate-400">Frame, foam and fabric quantities are on the Parts &amp; Cost tab.</div>
+      </div>
+    )
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 text-center">
@@ -187,7 +204,10 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
   const diag = Math.round(Math.sqrt(cfg.height ** 2 + cfg.depth ** 2))
   const tilt = `Stand the carcass up — tilt diagonal ${diag} mm vs ceiling ${cfg.ceiling} mm${diag > cfg.ceiling ? ' ⚠ WILL NOT FIT — resolve before cutting!' : ' (OK)'}.`
   const banded = [...new Set(est.parts.filter((p) => p.edgePerPiece > 0).map((p) => `${p.name.toLowerCase()} (${p.edgeNote})`))]
-  const steps = [
+  const steps = tpl.upholstered ? [
+    ...tpl.getSteps(cfg, { sheets: 0, edgeM: 0, hinges: 0 }),
+    'Final QC: seams straight, cushions even, no frame noise; wrap for delivery.',
+  ] : [
     `Cut ${est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0)} DSP parts from ${est.plan.sheetCount} sheet(s) per the cutting plan; HDF and glass parts separately. Check dimensions ±0.5 mm.`,
     `Edge-band (${est.edgeM.toFixed(1)} m): ${banded.join(', ')}.`,
     ...tpl.getSteps(cfg, { sheets: est.plan.sheetCount, edgeM: est.edgeM, hinges: est.hinges }).map((s) => (s === TILT_STEP ? tilt : s)),
@@ -204,9 +224,9 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-white p-3">
         <div>Size (H×W×D): <b>{cfg.height}×{cfg.width}×{cfg.depth} mm</b></div>
-        <div>Material: <b>DSP {cfg.thickness} mm, {COLORS[cfg.color].label}</b></div>
+        <div>Material: <b>{tpl.upholstered ? `Plywood frame, foam, ${FABRICS[cfg.fabric].label.toLowerCase()} fabric` : `DSP ${cfg.thickness} mm, ${COLORS[cfg.color].label}`}</b></div>
         <div>Type: <b>{tpl.label} ({tpl.labelKa})</b></div>
-        <div>Sheets: <b>{est.plan.sheetCount}</b> · Parts: <b>{est.parts.reduce((s, p) => s + p.qty, 0)}</b></div>
+        <div>{tpl.upholstered ? <>Estimate: <b>rough (concept)</b></> : <>Sheets: <b>{est.plan.sheetCount}</b></>} · Parts: <b>{est.parts.reduce((s, p) => s + p.qty, 0)}</b></div>
         <div className="col-span-2">{tpl.summary(cfg)}</div>
         {cfg.description && <div className="col-span-2 text-slate-500">Note: {cfg.description}</div>}
       </div>

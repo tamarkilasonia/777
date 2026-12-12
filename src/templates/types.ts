@@ -14,12 +14,16 @@ export interface HardwareItem {
   name: string
   qty: number
   unit: string
-  price?: 'hinge' | 'handle' | 'slide' | 'track' // priced via Prices; otherwise listed only
+  price?: 'hinge' | 'handle' | 'slide' | 'track' | 'plywood' | 'foam' | 'fabric' | 'leg' // priced via Prices; otherwise listed only
 }
 
-export type Mat = 'body' | 'back' | 'metal' | 'glass'
+export type Mat = 'body' | 'back' | 'metal' | 'glass' | 'fabric' | 'wood'
 /** Box in furniture mm space: x left→right, y floor→up, z back→front (min corner + size). */
-export interface BoxShape { kind: 'box'; x: number; y: number; z: number; w: number; h: number; d: number; mat: Mat }
+export interface BoxShape {
+  kind: 'box'; x: number; y: number; z: number; w: number; h: number; d: number; mat: Mat
+  round?: number // corner radius mm → rounded box
+  rotY?: number // rotation around the box centre (radians)
+}
 export interface RailShape { kind: 'rail'; x: number; y: number; z: number; len: number }
 /** Swing: door rotating ~100° around its hinge edge. Slide: drawer moving out along z. Visual only. */
 export type Motion =
@@ -30,8 +34,8 @@ export type Motion =
 export interface GroupShape { kind: 'group'; id: string; motion: Motion; children: BoxShape[] }
 export type Shape = BoxShape | RailShape | GroupShape
 
-export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers'
-export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front'
+export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'seats' | 'cushions' | 'doorWidth'
+export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front' | 'seats' | 'cushions' | 'sofaShape' | 'armrests' | 'fabric' | 'doorWidth'
 export type Errors = Partial<Record<keyof FurnitureConfig, string>>
 
 export interface StepContext {
@@ -50,7 +54,7 @@ export interface Template {
   labelKa: string
   /** Words that identify this type in a description (EN + Georgian). */
   keywords: RegExp
-  defaults: Pick<FurnitureConfig, 'height' | 'width' | 'depth' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front'>
+  defaults: Pick<FurnitureConfig, 'height' | 'width' | 'depth'> & Partial<FurnitureConfig>
   fields: FieldKey[]
   fieldLabels?: Partial<Record<FieldKey, string>>
   limits: Partial<Record<NumKey, [number, number]>>
@@ -62,6 +66,8 @@ export interface Template {
   getHardware: (c: FurnitureConfig) => HardwareItem[]
   getSteps: (c: FurnitureConfig, ctx: StepContext) => string[]
   summary: (c: FurnitureConfig) => string
+  /** Upholstered: no DSP, no cutting plan, rough estimate only. */
+  upholstered?: boolean
 }
 
 export type { Prices }
