@@ -55,6 +55,8 @@ export function PartsCostTab({ est, onEditPrices }: { est: Estimate; onEditPrice
         {stat('Hinges', String(est.hinges))}
         {stat('Handles', String(est.handles))}
         {stat('Slide pairs', String(est.slides))}
+        {est.glassArea > 0 && stat('Glass 4 mm', `${est.glassArea.toFixed(2)} m²`)}
+        {est.hardware.some((h) => h.price === 'track') && stat('Track', `${est.hardware.filter((h) => h.price === 'track').reduce((s, h) => s + h.qty, 0).toFixed(2)} m`)}
       </div>
       <div className="rounded-lg border border-slate-200 bg-white">
         <PartsTable est={est} />
@@ -186,7 +188,7 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
   const tilt = `Stand the carcass up — tilt diagonal ${diag} mm vs ceiling ${cfg.ceiling} mm${diag > cfg.ceiling ? ' ⚠ WILL NOT FIT — resolve before cutting!' : ' (OK)'}.`
   const banded = [...new Set(est.parts.filter((p) => p.edgePerPiece > 0).map((p) => `${p.name.toLowerCase()} (${p.edgeNote})`))]
   const steps = [
-    `Cut ${est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0)} DSP parts from ${est.plan.sheetCount} sheet(s) per the cutting plan; HDF parts separately. Check dimensions ±0.5 mm.`,
+    `Cut ${est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0)} DSP parts from ${est.plan.sheetCount} sheet(s) per the cutting plan; HDF and glass parts separately. Check dimensions ±0.5 mm.`,
     `Edge-band (${est.edgeM.toFixed(1)} m): ${banded.join(', ')}.`,
     ...tpl.getSteps(cfg, { sheets: est.plan.sheetCount, edgeM: est.edgeM, hinges: est.hinges }).map((s) => (s === TILT_STEP ? tilt : s)),
     'Final QC: fronts aligned, drawers run smoothly, clean and label for delivery.',

@@ -1,6 +1,8 @@
 import type { ColorKey, FurnitureType, WardrobeConfig } from '../types'
 import { COLORS } from '../types'
 import { detectType, TEMPLATES } from '../templates'
+import { generateJSON, hasKey } from './gemini'
+import { resizeImage } from './image'
 
 /*
  * Description -> WardrobeConfig fields.
@@ -9,19 +11,16 @@ import { detectType, TEMPLATES } from '../templates'
  * Local demo only: VITE_ env vars are bundled into the client.
  */
 
-export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers'
-export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers']
+export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front'
+export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front']
 export type Extracted = { [K in FieldKey]: WardrobeConfig[K] | null }
 
 export interface AnalyzeResult {
   fields: Extracted
   mode: 'gemini' | 'demo'
+  model?: string
   note?: string
 }
-
-const KEY = import.meta.env.VITE_GEMINI_API_KEY as string | undefined
-const MODEL = (import.meta.env.VITE_GEMINI_MODEL as string | undefined) || 'gemini-2.5-flash'
-export const hasGemini = () => Boolean(KEY)
 
 const empty = (): Extracted => Object.fromEntries(FIELD_KEYS.map((k) => [k, null])) as Extracted
 
@@ -44,30 +43,24 @@ Return ONLY JSON with exactly these keys:
  "thickness": number|null,
  "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
  "doors": integer|null, "shelves": integer|null, "drawers": integer|null,
- "hanging": boolean|null, "back": boolean|null, "dividers": integer|null}
+ "hanging": boolean|null, "back": boolean|null, "dividers": integer|null,
+ "front": "open"|"glass"|null}
 Rules: copy values exactly as written, with the unit as written (bare numbers for sizes = "mm").
 "AxBxC" means height x width x depth. thickness = DSP board thickness in mm.
 type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk (მაგიდა), bookshelf (სტელაჟი).
 back = whether a back panel is wanted (bookshelf), only if stated. dividers = number of vertical dividers, only if stated.
+front = "glass" for sliding glass doors (მინის / სრიალა კარები), "open" only if explicitly open; else null.
 hanging = true if a hanging rail / clothes hanging section is mentioned, false only if explicitly excluded.
 If something is not stated, use null. Never guess, never compute, never invent.
 Description:
 `
 
-async function callGemini(text: string): Promise<Extracted> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY! },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: PROMPT + text }] }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json' },
-    }),
-  })
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`)
-  const data = await res.json()
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!raw) throw new Error('Empty Gemini response')
-  const j = JSON.parse(raw)
+const asColor = (v: unknown): ColorKey | null => (typeof v === 'string' && v in COLORS ? (v as ColorKey) : null)
+const asBool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
+
+async function callGemini(text: string): Promise<{ fields: Extracted; model: string }> {
+  const { json, model } = await generateJSON([{ text: PROMPT + text }])
+  const j = (json ?? {}) as Record<string, any>
   const out = empty()
   out.customer = typeof j.customer === 'string' && j.customer.trim() ? j.customer.trim() : null
   for (const k of ['height', 'width', 'depth', 'ceiling'] as const) out[k] = j[k] ? toMm(j[k].value, j[k].unit) : null
@@ -79,8 +72,9 @@ async function callGemini(text: string): Promise<Extracted> {
   out.hanging = typeof j.hanging === 'boolean' ? j.hanging : null
   out.back = typeof j.back === 'boolean' ? j.back : null
   out.dividers = toInt(j.dividers)
+  out.front = j.front === 'glass' || j.front === 'open' ? j.front : null
   out.type = typeof j.type === 'string' && j.type in TEMPLATES ? (j.type as FurnitureType) : null
-  return out
+  return { fields: out, model }
 }
 
 /* ---------- Regex fallback (Demo Mode) ---------- */
@@ -97,7 +91,8 @@ const findNum = (text: string, words: string[]): number | null => {
 }
 const findCount = (text: string, words: string[]): number | null => {
   for (const w of words) {
-    const m = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?${w}`, 'i')) ?? text.match(new RegExp(`${w}\\s*[:\\-]?\\s*(\\d+)`, 'i'))
+    // allow one adjective between number and noun: "2 vertical dividers", "2 ვერტიკალური ტიხარი"
+    const m = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?(?:(?:vertical|internal|adjustable|ვერტიკალური|შიდა)\\s+)?${w}`, 'i')) ?? text.match(new RegExp(`${w}\\s*[:\\-]?\\s*(\\d+)`, 'i'))
     if (m) return Number(m[1])
   }
   return null
@@ -129,7 +124,9 @@ export function regexParse(text: string): Extracted {
   else if (/hanging|rail|hanger|საკიდ|ჩამოსაკიდ|შტანგ/.test(t)) out.hanging = true
   if (/(no|without|open)\s+back|უკანა კედლის გარეშე|ზურგის გარეშე/.test(t)) out.back = false
   else if (/with\s+(a\s+)?back|back panel|უკანა კედლით|ზურგით/.test(t)) out.back = true
-  out.dividers = findCount(t, ['dividers?', 'partitions?', 'ტიხარი', 'ტიხრით', 'ტიხრები'])
+  out.dividers = findCount(t, ['dividers?', 'partitions?', 'ტიხარ', 'ტიხრ'])
+  if (/sliding glass|glass doors?|glass front|მინის|მინა|მინით|სრიალა/.test(t)) out.front = 'glass'
+  else if (/open front|no doors|ღია თაროებით|კარების გარეშე/.test(t)) out.front = 'open'
   const colors: [RegExp, ColorKey][] = [
     [/white|თეთრ/, 'white'],
     [/anthracite|black|ანტრაციტ|შავ|მუქი ნაცრ/, 'anthracite'],
@@ -143,11 +140,103 @@ export function regexParse(text: string): Extracted {
   return out
 }
 
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
 export async function analyzeDescription(text: string): Promise<AnalyzeResult> {
-  if (!KEY) return { fields: regexParse(text), mode: 'demo', note: 'No VITE_GEMINI_API_KEY — using built-in parser.' }
+  if (!hasKey()) return { fields: regexParse(text), mode: 'demo', note: 'No API key — demo parser used.' }
   try {
-    return { fields: await callGemini(text), mode: 'gemini' }
+    return { ...(await callGemini(text)), mode: 'gemini' }
   } catch (e) {
-    return { fields: regexParse(text), mode: 'demo', note: `AI unavailable (${(e as Error).message}) — using built-in parser.` }
+    return { fields: regexParse(text), mode: 'demo', note: `AI error: ${errMsg(e)} — demo parser used.` }
   }
+}
+
+/* ---------- Photo analysis ---------- */
+
+export interface PhotoResult {
+  mode: 'gemini' | 'demo'
+  model?: string
+  imageUrl: string
+  /** What the model says the object is (e.g. "wardrobe", "sofa"). */
+  object: string | null
+  /** false → unsupported furniture type; the form must stay unchanged. */
+  supported: boolean
+  fields: Extracted
+  mirror: boolean | null
+  hinged: boolean
+  /** Approximate proportions height : width : depth — never absolute sizes. */
+  ratio: { h: number; w: number; d: number } | null
+  notes: string[]
+  note?: string
+}
+
+const PHOTO_PROMPT = `You see a photo of a piece of furniture, plus an optional employee description (Georgian or English).
+Return ONLY JSON with exactly these keys:
+{"object": string (short English name of the main object, e.g. "wardrobe", "sofa"),
+ "type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"other",
+ "doors": integer|null, "drawers": integer|null, "shelves": integer|null, "dividers": integer|null,
+ "hanging": boolean|null, "front": "open"|"hinged"|"sliding_glass"|null, "mirror": boolean|null,
+ "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
+ "ratio": {"h": number, "w": number, "d": number}|null}
+Rules:
+- type: chest = chest of drawers; kitchen = kitchen base cabinet; bookshelf = shelving unit / bookcase; "other" for anything else (sofa, bed, chair, ...).
+- Count only what is clearly visible. Not visible or unsure = null. Never guess.
+- shelves = total visible shelves; dividers = vertical internal partitions; hanging = clothes rail visible.
+- front: open (no doors), hinged (swing doors), sliding_glass (sliding glass doors).
+- color = closest listed option.
+- ratio = approximate proportions height : width : depth as relative numbers. NEVER output millimetres, centimetres or any absolute size.
+Employee description: `
+
+const RATIO_MAX = 20
+const posNum = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= RATIO_MAX * 10 ? v : null)
+const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 30 ? v : null)
+
+export async function analyzePhoto(file: File, description: string): Promise<PhotoResult> {
+  return analyzeImage(await resizeImage(file, 1024), description) // resize throws for non jpg/png
+}
+
+/** Analyse an already-resized image (base64 JPEG/PNG). */
+export async function analyzeImage(img: { base64: string; dataUrl: string; mimeType: string }, description: string): Promise<PhotoResult> {
+  const demo = (note: string): PhotoResult => ({
+    mode: 'demo', imageUrl: img.dataUrl, object: null, supported: true, fields: regexParse(description),
+    mirror: null, hinged: false, ratio: null, notes: [], note,
+  })
+  if (!hasKey()) return demo('Photo not analysed: no API key. Fields below come from the description (demo parser).')
+  try {
+    const { json, model } = await generateJSON([{ inlineData: { mimeType: img.mimeType, data: img.base64 } }, { text: PHOTO_PROMPT + (description.trim() || '(none)') }])
+    const j = (json ?? {}) as Record<string, any>
+    const object = typeof j.object === 'string' && j.object.trim() ? j.object.trim().slice(0, 40) : null
+    const type = typeof j.type === 'string' && j.type in TEMPLATES ? (j.type as FurnitureType) : null
+    const fields = empty() // only structure/colour from a photo — never dimensions
+    fields.type = type
+    fields.doors = count(j.doors)
+    fields.drawers = count(j.drawers)
+    fields.shelves = count(j.shelves)
+    fields.dividers = count(j.dividers)
+    fields.hanging = asBool(j.hanging)
+    fields.color = asColor(j.color)
+    const notes: string[] = []
+    if (j.front === 'sliding_glass') fields.front = 'glass'
+    else if (j.front === 'open') fields.front = 'open'
+    const hinged = j.front === 'hinged'
+    if (hinged && type === 'bookshelf') notes.push('Hinged doors on a bookshelf are not supported yet — front left as is.')
+    if (type === 'bookshelf' && fields.shelves !== null) {
+      const per = Math.round(fields.shelves / ((fields.dividers ?? 0) + 1))
+      notes.push(`${fields.shelves} shelves seen → ${per} per section.`)
+      fields.shelves = per
+    }
+    const mirror = asBool(j.mirror)
+    if (mirror) notes.push('Mirror detected — not modelled yet; add it to the order note.')
+    const r = j.ratio && typeof j.ratio === 'object' ? j.ratio : null
+    const ratio = r && posNum(r.h) && posNum(r.w) && posNum(r.d) ? { h: r.h, w: r.w, d: r.d } : null
+    return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields, mirror, hinged, ratio, notes }
+  } catch (e) {
+    return demo(`AI error: ${errMsg(e)} — photo not analysed; fields from the description (demo parser).`)
+  }
+}
+
+/** Dimensions suggested from the photo ratio, anchored on a known height. Labelled "estimated — measure on site". */
+export function estimateFromRatio(ratio: { h: number; w: number; d: number }, height: number) {
+  const r10 = (v: number) => Math.round(v / 10) * 10
+  return { height: r10(height), width: r10((height * ratio.w) / ratio.h), depth: r10((height * ratio.d) / ratio.h) }
 }

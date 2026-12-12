@@ -1,7 +1,7 @@
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
 import {
-  BACK_T, DOOR_GAP, SHELF_SETBACK, addBack, addDrawerBoxes, backBox, box, drawerSides3D, handleH, handleV, hingeInfo,
+  BACK_T, DOOR_GAP, SHELF_SETBACK, addBack, addDrawerBoxes, backBox, box, doorGroup, drawerGroup, drawerSides3D, handleH, handleV, hingeInfo,
   hingesPerDoor, partList, plural, slideLenFor,
 } from './common'
 
@@ -35,7 +35,7 @@ export const kitchen: Template = {
   label: 'Kitchen base',
   labelKa: 'სამზარეულოს კარადა',
   keywords: /kitchen|base cabinet|base unit|სამზარეულო/,
-  defaults: { height: 720, width: 600, depth: 560, doors: 1, shelves: 1, drawers: 1, hanging: false, back: true, dividers: 0 },
+  defaults: { height: 720, width: 600, depth: 560, doors: 1, shelves: 1, drawers: 1, hanging: false, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'doors', 'shelves', 'drawers'],
   fieldLabels: { drawers: 'Drawer (0/1)' },
   limits: { height: [600, 900], width: [300, 1200], depth: [300, 650], doors: [1, 2], shelves: [0, 3], drawers: [0, 1] },
@@ -74,14 +74,14 @@ export const kitchen: Template = {
     for (let i = 0; i < c.doors; i++) {
       const x0 = 1 + i * (L.doorW + DOOR_GAP)
       const right = c.doors === 2 ? i === 0 : false // pair opens in the middle; single door hinged right, handle left
-      out.push(box(x0, doorY, D, L.doorW, L.doorH, t, 'body', true))
-      out.push(handleV(right ? x0 + L.doorW - 44 : x0 + 44, doorY + L.doorH - 130, D + t))
+      out.push(doorGroup(`door${i}`, box(x0, doorY, D, L.doorW, L.doorH, t), right ? 'left' : 'right',
+        handleV(right ? x0 + L.doorW - 44 : x0 + 44, doorY + L.doorH - 130, D + t)))
     }
     if (L.hasDrawer) {
       const y = doorY + L.doorH + DOOR_GAP
-      out.push(box(1, y, D, W - 2, DRAWER_FRONT, t))
-      out.push(...drawerSides3D(t, L.innerW, y + 20, L.slideLen, DRAWER_BOX, D, t))
-      out.push(handleH(W / 2, y + DRAWER_FRONT / 2, D + t))
+      out.push(drawerGroup('drawer0', box(1, y, D, W - 2, DRAWER_FRONT, t), L.slideLen,
+        ...drawerSides3D(t, L.innerW, y + 20, L.slideLen, DRAWER_BOX, D, t),
+        handleH(W / 2, y + DRAWER_FRONT / 2, D + t)))
     }
     return out
   },

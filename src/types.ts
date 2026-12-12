@@ -26,7 +26,10 @@ export interface FurnitureConfig {
   hanging: boolean
   back: boolean // optional back panel (bookshelf)
   dividers: number // vertical dividers (bookshelf)
+  front: FrontType // bookshelf front: open or sliding glass
 }
+
+export type FrontType = 'open' | 'glass'
 
 /** Kept for older imports: the config is now shared by all furniture types. */
 export type WardrobeConfig = FurnitureConfig
@@ -47,6 +50,7 @@ export const DEFAULT_CONFIG: FurnitureConfig = {
   hanging: true,
   back: true,
   dividers: 0,
+  front: 'open',
 }
 
 export interface Prices {
@@ -56,9 +60,11 @@ export interface Prices {
   hinge: number // GEL / pc
   handle: number // GEL / pc
   slide: number // GEL / pair
+  glass: number // GEL / m2 (illustrative)
+  track: number // GEL / m (illustrative)
 }
 
-export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20 }
+export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20, glass: 60, track: 15 }
 
 export interface Part {
   id: string
@@ -67,7 +73,7 @@ export interface Part {
   L: number // mm
   W: number // mm
   t: number // mm
-  material: 'DSP' | 'HDF'
+  material: 'DSP' | 'HDF' | 'Glass'
   edgePerPiece: number // mm of edge banding per piece
   edgeNote: string
 }

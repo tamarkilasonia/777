@@ -60,6 +60,7 @@ export function sanitize(c: FurnitureConfig): FurnitureConfig {
     out[k] = INT_KEYS.includes(k) ? Math.round(v) : v
   }
   if (typeof out.back !== 'boolean') out.back = true
+  if (out.front !== 'glass') out.front = 'open'
   if (!(out.color in COLORS)) out.color = 'white'
   return getTemplate(out.type).sanitize?.(out) ?? out
 }

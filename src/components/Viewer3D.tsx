@@ -1,39 +1,150 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Edges, OrbitControls } from '@react-three/drei'
-import type { Vector3 } from 'three'
+import type { Group, Vector3 } from 'three'
 import type { FurnitureConfig } from '../types'
 import { COLORS } from '../types'
 import { getTemplate } from '../templates'
+import type { BoxShape, GroupShape, Shape } from '../templates/types'
 
 const S = 0.001 // mm -> m
 type View = 'front' | 'side' | '3d'
 const METAL = '#a1a7ae'
+const SWING = (100 * Math.PI) / 180
+const HIGHLIGHT = '#14b8a6'
+type OpenMap = Record<string, boolean>
 
-/** Renders the template's shapes (mm space: x left→right, y up, z back→front), centred on the floor. */
-function Furniture({ cfg, showDoors }: { cfg: FurnitureConfig; showDoors: boolean }) {
-  const shapes = useMemo(() => getTemplate(cfg.type).get3D(cfg), [cfg])
-  const body = COLORS[cfg.color].hex
-  const { width: W, depth: D } = cfg
+interface Ctx {
+  W: number
+  D: number
+  body: string
+}
+
+/** One box, positioned relative to an origin (mm) — the furniture centre or a group pivot. */
+function Box({ s, ctx, origin, hot }: { s: BoxShape; ctx: Ctx; origin: [number, number, number]; hot?: boolean }) {
+  const metal = s.mat === 'metal'
+  if (s.mat === 'glass')
+    return (
+      <mesh position={[(s.x + s.w / 2 - origin[0]) * S, (s.y + s.h / 2 - origin[1]) * S, (s.z + s.d / 2 - origin[2]) * S]} renderOrder={1}>
+        <boxGeometry args={[s.w * S, s.h * S, s.d * S]} />
+        <meshStandardMaterial color={hot ? HIGHLIGHT : '#9fd3ee'} transparent opacity={hot ? 0.42 : 0.3} roughness={0.05} metalness={0.1} depthWrite={false} />
+        <Edges color={hot ? HIGHLIGHT : '#3b82a6'} threshold={15} />
+      </mesh>
+    )
+  return (
+    <mesh position={[(s.x + s.w / 2 - origin[0]) * S, (s.y + s.h / 2 - origin[1]) * S, (s.z + s.d / 2 - origin[2]) * S]} castShadow receiveShadow>
+      <boxGeometry args={[s.w * S, s.h * S, s.d * S]} />
+      <meshStandardMaterial
+        color={metal ? METAL : s.mat === 'back' ? '#e7e2d8' : ctx.body}
+        metalness={metal ? 0.8 : 0}
+        roughness={metal ? 0.3 : 0.75}
+        emissive={hot ? HIGHLIGHT : '#000000'}
+        emissiveIntensity={hot ? 0.28 : 0}
+      />
+      {!metal && <Edges color={hot ? HIGHLIGHT : '#475569'} threshold={15} />}
+    </mesh>
+  )
+}
+
+/** Pivot (mm) of a movable group: hinge edge at the back face of the door, or the drawer front corner. */
+function pivotOf(g: GroupShape): [number, number, number] {
+  const p = g.children[0]
+  if (g.motion.type === 'swing') return [g.motion.hinge === 'left' ? p.x : p.x + p.w, p.y, p.z]
+  return [p.x, p.y, p.z] // drawers and sliding doors: front corner
+}
+
+/** Door or drawer: eases towards open/closed every frame (lerp in useFrame). */
+function Mover({ g, ctx, open, hot, onToggle, onHover }: {
+  g: GroupShape; ctx: Ctx; open: boolean; hot: boolean
+  onToggle: (id: string) => void; onHover: (id: string | null) => void
+}) {
+  const ref = useRef<Group>(null)
+  const t = useRef(open ? 1 : 0)
+  const pivot = pivotOf(g)
+  useFrame((_, dt) => {
+    const target = open ? 1 : 0
+    t.current += (target - t.current) * Math.min(1, dt * 7)
+    if (Math.abs(target - t.current) < 0.001) t.current = target
+    const o = ref.current
+    if (!o) return
+    if (g.motion.type === 'swing') o.rotation.y = (g.motion.hinge === 'left' ? -1 : 1) * SWING * t.current
+    else if (g.motion.type === 'slide') o.position.z = (pivot[2] - ctx.D / 2 + g.motion.travel * t.current) * S
+    else o.position.x = (pivot[0] - ctx.W / 2 + g.motion.travel * t.current) * S
+  })
+  return (
+    <group
+      ref={ref}
+      position={[(pivot[0] - ctx.W / 2) * S, pivot[1] * S, (pivot[2] - ctx.D / 2) * S]}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation()
+        if (e.delta > 4) return // it was an orbit drag, not a click
+        onToggle(g.id)
+      }}
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        e.stopPropagation()
+        onHover(g.id)
+      }}
+      onPointerOut={() => onHover(null)}
+    >
+      {g.children.map((c, i) => <Box key={i} s={c} ctx={ctx} origin={pivot} hot={hot} />)}
+    </group>
+  )
+}
+
+const groupsOf = (shapes: Shape[]) => shapes.filter((s): s is GroupShape => s.kind === 'group')
+
+const overlaps = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > 1
+
+/** For each drawer: the doors in front of it (they must open first). Pure geometry, works for every type. */
+function blockers(shapes: Shape[]): Record<string, string[]> {
+  const groups = shapes.filter((s): s is GroupShape => s.kind === 'group')
+  const doors = groups.filter((g) => g.motion.type === 'swing')
+  const out: Record<string, string[]> = {}
+  for (const dr of groups.filter((g) => g.motion.type === 'slide')) {
+    const f = dr.children[0]
+    out[dr.id] = doors
+      .filter((d) => {
+        const p = d.children[0]
+        return p.z >= f.z + f.d - 1 && overlaps(p.x, p.x + p.w, f.x, f.x + f.w) && overlaps(p.y, p.y + p.h, f.y, f.y + f.h)
+      })
+      .map((d) => d.id)
+  }
+  return out
+}
+
+function Furniture({ cfg, shapes, open, setOpen }: { cfg: FurnitureConfig; shapes: Shape[]; open: OpenMap; setOpen: (f: (o: OpenMap) => OpenMap) => void }) {
+  const ctx: Ctx = { W: cfg.width, D: cfg.depth, body: COLORS[cfg.color].hex }
+  const [hover, setHover] = useState<string | null>(null)
+  const block = useMemo(() => blockers(shapes), [shapes])
+  const slidingIds = useMemo(() => groupsOf(shapes).filter((g) => g.motion.type === 'slideX').map((g) => g.id), [shapes])
+  useEffect(() => {
+    document.body.style.cursor = hover ? 'pointer' : ''
+    return () => void (document.body.style.cursor = '')
+  }, [hover])
+
+  const toggle = (id: string) =>
+    setOpen((o) => {
+      const next = { ...o, [id]: !o[id] }
+      if (next[id]) for (const d of block[id] ?? []) next[d] = true // opening a drawer opens the door in front of it
+      if (next[id] && slidingIds.includes(id)) for (const other of slidingIds) if (other !== id) next[other] = false // one sliding panel at a time
+      else for (const [dr, ds] of Object.entries(block)) if (ds.includes(id)) next[dr] = false // closing a door closes drawers behind it
+      return next
+    })
+
+  const centre: [number, number, number] = [ctx.W / 2, 0, ctx.D / 2]
   return (
     <group>
       {shapes.map((s, i) => {
         if (s.kind === 'rail')
           return (
-            <mesh key={i} position={[(s.x + s.len / 2 - W / 2) * S, s.y * S, (s.z - D / 2) * S]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <mesh key={i} position={[(s.x + s.len / 2 - ctx.W / 2) * S, s.y * S, (s.z - ctx.D / 2) * S]} rotation={[0, 0, Math.PI / 2]} castShadow>
               <cylinderGeometry args={[0.0125, 0.0125, s.len * S, 20]} />
               <meshStandardMaterial color={METAL} metalness={0.9} roughness={0.25} />
             </mesh>
           )
-        if (s.door && !showDoors) return null
-        const metal = s.mat === 'metal'
-        return (
-          <mesh key={i} position={[(s.x + s.w / 2 - W / 2) * S, (s.y + s.h / 2) * S, (s.z + s.d / 2 - D / 2) * S]} castShadow receiveShadow>
-            <boxGeometry args={[s.w * S, s.h * S, s.d * S]} />
-            <meshStandardMaterial color={metal ? METAL : s.mat === 'back' ? '#e7e2d8' : body} metalness={metal ? 0.8 : 0} roughness={metal ? 0.3 : 0.75} />
-            {!metal && <Edges color="#475569" threshold={15} />}
-          </mesh>
-        )
+        if (s.kind === 'group')
+          return <Mover key={s.id} g={s} ctx={ctx} open={!!open[s.id]} hot={hover === s.id} onToggle={toggle} onHover={setHover} />
+        return <Box key={i} s={s} ctx={ctx} origin={centre} />
       })}
     </group>
   )
@@ -55,11 +166,26 @@ function CameraRig({ view, nonce, cfg }: { view: View; nonce: number; cfg: Furni
   return null
 }
 
+/** Open everything; of a pair of sliding panels only the first one moves (the other stays in front). */
+const allOpen = (shapes: Shape[]): OpenMap => {
+  const groups = groupsOf(shapes)
+  const firstSliding = groups.find((g) => g.motion.type === 'slideX')?.id
+  return Object.fromEntries(groups.filter((g) => g.motion.type !== 'slideX' || g.id === firstSliding).map((g) => [g.id, true]))
+}
+
 export default function Viewer3D({ cfg }: { cfg: FurnitureConfig }) {
   const [view, setView] = useState<View>('3d')
   const [nonce, setNonce] = useState(0)
-  const hasDoors = useMemo(() => getTemplate(cfg.type).get3D(cfg).some((s) => s.kind === 'box' && s.door), [cfg])
-  const [showDoors, setShowDoors] = useState(() => new URLSearchParams(location.search).get('doors') !== '0')
+  const shapes = useMemo(() => getTemplate(cfg.type).get3D(cfg), [cfg])
+  const movers = shapes.filter((s) => s.kind === 'group').length
+  // ?open=1 deep link starts with everything open
+  const [open, setOpen] = useState<OpenMap>(() => (new URLSearchParams(location.search).get('open') ? allOpen(shapes) : {}))
+  const firstType = useRef(cfg.type)
+  useEffect(() => {
+    if (cfg.type !== firstType.current) setOpen({}) // new furniture type starts closed
+    firstType.current = cfg.type
+  }, [cfg.type])
+
   const btn = (active: boolean) =>
     `rounded-md px-2.5 py-1 text-xs font-medium transition ${active ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`
   const go = (v: View) => {
@@ -74,7 +200,7 @@ export default function Viewer3D({ cfg }: { cfg: FurnitureConfig }) {
         <hemisphereLight args={['#ffffff', '#cbd5e1', 0.9]} />
         <directionalLight position={[3, 5, 4]} intensity={1.8} castShadow shadow-mapSize={[1024, 1024]} />
         <directionalLight position={[-3, 2, -2]} intensity={0.3} />
-        <Furniture cfg={cfg} showDoors={showDoors} />
+        <Furniture cfg={cfg} shapes={shapes} open={open} setOpen={setOpen} />
         <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={8} blur={2.5} far={3} />
         <gridHelper args={[10, 40, '#e2e8f0', '#eef2f6']} position={[0, 0, 0]} />
         <OrbitControls makeDefault minDistance={0.8} maxDistance={12} maxPolarAngle={Math.PI / 2 - 0.02} />
@@ -85,15 +211,16 @@ export default function Viewer3D({ cfg }: { cfg: FurnitureConfig }) {
         <button className={btn(view === 'side')} onClick={() => go('side')}>Side</button>
         <button className={btn(view === '3d')} onClick={() => go('3d')}>3D</button>
         <button className={btn(false)} onClick={() => go('3d')}>Reset</button>
-        {hasDoors && (
+        {movers > 0 && (
           <>
             <span className="mx-0.5 w-px bg-slate-200" />
-            <button className={btn(showDoors)} onClick={() => setShowDoors((v) => !v)}>Doors {showDoors ? 'on' : 'off'}</button>
+            <button className={btn(false)} onClick={() => setOpen(allOpen(shapes))}>Open all</button>
+            <button className={btn(false)} onClick={() => setOpen({})}>Close all</button>
           </>
         )}
       </div>
       <div className="pointer-events-none absolute right-3 top-3 rounded-md bg-white/80 px-2 py-1 text-[11px] text-slate-500">
-        Drag to orbit · scroll to zoom · right-drag to pan
+        {movers > 0 ? 'Click doors, drawers & glass to open · ' : ''}Drag to orbit · scroll to zoom
       </div>
     </div>
   )

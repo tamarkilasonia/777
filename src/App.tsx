@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Prices, SavedOrder, WardrobeConfig } from './types'
 import { DEFAULT_CONFIG, DEFAULT_PRICES } from './types'
 import { validate, sanitize, hardErrors } from './lib/validate'
 import { estimate, gel } from './lib/calc'
 import { runChecks } from './lib/checks'
 import { findOptimization } from './lib/optimize'
-import { hasGemini } from './lib/ai'
+import { resolveModel, useAiStatus } from './lib/gemini'
 import { load, loadArray, usePersisted } from './lib/storage'
 import { TEMPLATES, withType } from './templates'
 import type { FurnitureType } from './types'
@@ -26,12 +26,23 @@ const DEMO: WardrobeConfig = {
   doors: 4,
 }
 
-const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&doors=0
+const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&open=1
 const urlType = params.get('type') as FurnitureType | null
+
+function AiBadge() {
+  const s = useAiStatus()
+  useEffect(() => void resolveModel().catch(() => {}), [])
+  const base = 'rounded-full px-2 py-0.5 text-[11px] font-medium'
+  if (s.state === 'ok')
+    return <span className={`${base} bg-teal-50 text-teal-700 ring-1 ring-teal-200`} title={s.fallback ? 'Configured model unavailable — switched automatically' : 'Gemini connected'}>✦ {s.model}</span>
+  if (s.state === 'checking') return <span className={`${base} bg-slate-100 text-slate-500`}>Connecting AI…</span>
+  if (s.state === 'error') return <span className={`${base} bg-red-50 text-red-700 ring-1 ring-red-200`} title={s.message}>AI error · Demo Mode</span>
+  return <span className={`${base} bg-amber-100 text-amber-800`}>Demo Mode</span>
+}
 
 export default function App() {
   const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () =>
-    urlType && urlType in TEMPLATES ? withType(DEFAULT_CONFIG, urlType) : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
+    urlType && urlType in TEMPLATES ? { ...withType(DEFAULT_CONFIG, urlType), ...(params.get('front') === 'glass' ? { front: 'glass' as const } : {}) } : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
   )
   const [prices, setPrices] = usePersisted<Prices>('furniai.prices', () => load('furniai.prices', DEFAULT_PRICES))
   const [orders, setOrders] = usePersisted<SavedOrder[]>('furniai.orders', () => loadArray<SavedOrder>('furniai.orders'))
@@ -82,7 +93,7 @@ export default function App() {
               <div className="text-[11px] leading-tight text-slate-400">Pre-production assistant</div>
             </div>
           </div>
-          {!hasGemini() && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Demo Mode</span>}
+          <AiBadge />
           <div className="ml-auto flex items-center gap-1">
             <button className={hbtn} onClick={() => setCfg(DEMO)}>Demo order</button>
             <button className={hbtn} onClick={() => setCfg(DEFAULT_CONFIG)}>New</button>

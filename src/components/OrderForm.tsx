@@ -80,7 +80,7 @@ export default function OrderForm(props: Props) {
             onChange={(e) => onChange({ description: e.target.value })}
           />
         </Field>
-        <AnalyzePanel description={cfg.description} current={cfg.type} onApply={onChange} />
+        <AnalyzePanel cfg={cfg} onApply={onChange} />
       </section>
 
       <section className="space-y-3">
@@ -126,6 +126,21 @@ export default function OrderForm(props: Props) {
           <div className="grid grid-cols-3 gap-2">
             {counts.map((k) => <Num key={k} {...props} k={k} label={lbl(k, DEF_LABELS[k])} />)}
           </div>
+        )}
+        {has('front') && (
+          <Field label="Front">
+            <div className="grid grid-cols-2 gap-1 rounded-md border border-slate-200 bg-white p-1">
+              {([['open', 'Open'], ['glass', 'Sliding glass doors']] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  onClick={() => onChange({ front: v })}
+                  className={`rounded px-2 py-1 text-xs font-medium ${cfg.front === v ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Field>
         )}
         {(['hanging', 'back'] as const).filter(has).map((k) => (
           <label key={k} className="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">

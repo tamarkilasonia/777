@@ -1,6 +1,6 @@
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
-import { BACK_T, DOOR_GAP, addBack, addDrawerBoxes, backBox, box, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
+import { BACK_T, DOOR_GAP, addBack, addDrawerBoxes, backBox, box, drawerGroup, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
 
 /*
  * Chest of drawers (კომოდი): drawers only.
@@ -30,7 +30,7 @@ export const chest: Template = {
   label: 'Chest of drawers',
   labelKa: 'კომოდი',
   keywords: /chest of drawers|dresser|commode|კომოდ/,
-  defaults: { height: 1050, width: 800, depth: 420, doors: 0, shelves: 0, drawers: 5, hanging: false, back: true, dividers: 0 },
+  defaults: { height: 1050, width: 800, depth: 420, doors: 0, shelves: 0, drawers: 5, hanging: false, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'drawers'],
   limits: { height: [400, 1600], width: [300, 1600], depth: [300, 700], drawers: [1, 10] },
   validate: (c) => (layout(c).frontH < MIN_FRONT ? { drawers: `Fronts would be < ${MIN_FRONT} mm high` } : {}),
@@ -60,9 +60,9 @@ export const chest: Template = {
     ]
     for (let k = 0; k < L.n; k++) {
       const y = L.frontY(k)
-      out.push(box(1, y, D, W - 2, L.frontH, t))
-      out.push(...drawerSides3D(t, L.innerW, Math.max(t + 5, y + 20), L.slideLen, L.boxH, D, t))
-      out.push(handleH(W / 2, y + L.frontH / 2, D + t))
+      out.push(drawerGroup(`drawer${k}`, box(1, y, D, W - 2, L.frontH, t), L.slideLen,
+        ...drawerSides3D(t, L.innerW, Math.max(t + 5, y + 20), L.slideLen, L.boxH, D, t),
+        handleH(W / 2, y + L.frontH / 2, D + t)))
     }
     return out
   },

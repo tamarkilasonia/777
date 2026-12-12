@@ -14,17 +14,24 @@ export interface HardwareItem {
   name: string
   qty: number
   unit: string
-  price?: 'hinge' | 'handle' | 'slide' // priced via Prices; otherwise listed only
+  price?: 'hinge' | 'handle' | 'slide' | 'track' // priced via Prices; otherwise listed only
 }
 
-export type Mat = 'body' | 'back' | 'metal'
+export type Mat = 'body' | 'back' | 'metal' | 'glass'
 /** Box in furniture mm space: x left→right, y floor→up, z back→front (min corner + size). */
-export interface BoxShape { kind: 'box'; x: number; y: number; z: number; w: number; h: number; d: number; mat: Mat; door?: boolean }
+export interface BoxShape { kind: 'box'; x: number; y: number; z: number; w: number; h: number; d: number; mat: Mat }
 export interface RailShape { kind: 'rail'; x: number; y: number; z: number; len: number }
-export type Shape = BoxShape | RailShape
+/** Swing: door rotating ~100° around its hinge edge. Slide: drawer moving out along z. Visual only. */
+export type Motion =
+  | { type: 'swing'; hinge: 'left' | 'right' }
+  | { type: 'slide'; travel: number } // drawer, out along z
+  | { type: 'slideX'; travel: number } // sliding door, sideways along x (signed)
+/** Movable part; children[0] is the door panel / drawer front, the rest move with it. */
+export interface GroupShape { kind: 'group'; id: string; motion: Motion; children: BoxShape[] }
+export type Shape = BoxShape | RailShape | GroupShape
 
 export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers'
-export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back'
+export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front'
 export type Errors = Partial<Record<keyof FurnitureConfig, string>>
 
 export interface StepContext {
@@ -43,7 +50,7 @@ export interface Template {
   labelKa: string
   /** Words that identify this type in a description (EN + Georgian). */
   keywords: RegExp
-  defaults: Pick<FurnitureConfig, 'height' | 'width' | 'depth' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers'>
+  defaults: Pick<FurnitureConfig, 'height' | 'width' | 'depth' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front'>
   fields: FieldKey[]
   fieldLabels?: Partial<Record<FieldKey, string>>
   limits: Partial<Record<NumKey, [number, number]>>

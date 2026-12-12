@@ -9,10 +9,16 @@ npm run dev          # http://localhost:5173
 ```
 
 Optional AI (local demo only — VITE_ vars are bundled into the client):
-`cp .env.example .env` and set `VITE_GEMINI_API_KEY` (+ `VITE_GEMINI_MODEL`, default `gemini-2.5-flash`).
-Without a key, "Analyze description" uses a regex parser (Demo Mode).
+`cp .env.example .env` and set `VITE_GEMINI_API_KEY` (+ `VITE_GEMINI_MODEL`, default `gemini-3.5-flash`).
+Both are read in `src/lib/config.ts`. On startup the model is checked; if it returns 404 the app picks an
+available stable "flash" model via models.list and shows its name in the header badge.
+- **Analyze text** — description (Georgian/English) → fields; review, then Confirm.
+- **Analyze photo** — jpg/png resized to 1024 px in the browser → type, doors, drawers, shelves, dividers,
+  hanging, front, mirror, colour, H:W:D ratio. Never sizes in mm: dimensions stay as entered; an estimate
+  from the ratio is offered, labelled "estimated — measure on site". Unsupported objects (e.g. sofa) leave the form unchanged.
+Without a key or on an API error: short error + built-in regex parser ("Demo Mode").
 
-Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&doors=0`.
+Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&open=1` (all doors and drawers open), `&front=glass` (bookshelf with sliding glass).
 
 Code map: `src/lib/calc.ts` (construction + BOM + cost), `checks.ts`, `cutting.ts`, `optimize.ts`, `ai.ts`.
 AI only extracts fields from text; all dimensions, costs and cutting are deterministic.

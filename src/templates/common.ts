@@ -1,6 +1,6 @@
 import type { Part } from '../types'
 import { SHEET_W } from '../lib/cutting'
-import type { BoxShape, Check, Mat } from './types'
+import type { BoxShape, Check, GroupShape, Mat } from './types'
 
 /* Shared construction constants (mm). */
 export const BACK_T = 3 // HDF back / drawer bottom
@@ -50,13 +50,13 @@ export function addDrawerBoxes(add: AddPart, n: number, openingW: number, slideL
 
 /* ---------- 3D helpers ---------- */
 
-export const box = (x: number, y: number, z: number, w: number, h: number, d: number, mat: Mat = 'body', door = false): BoxShape =>
-  ({ kind: 'box', x, y, z, w, h, d, mat, door })
+export const box = (x: number, y: number, z: number, w: number, h: number, d: number, mat: Mat = 'body'): BoxShape =>
+  ({ kind: 'box', x, y, z, w, h, d, mat })
 
 /** Horizontal bar handle centred at (cx, cy) on a front whose face is at z. */
-export const handleH = (cx: number, cy: number, z: number, door = false) => box(cx - 80, cy - 6, z, 160, 12, 20, 'metal', door)
+export const handleH = (cx: number, cy: number, z: number) => box(cx - 80, cy - 6, z, 160, 12, 20, 'metal')
 /** Vertical bar handle (doors). */
-export const handleV = (cx: number, cy: number, z: number, door = true) => box(cx - 6, cy - 100, z, 12, 200, 25, 'metal', door)
+export const handleV = (cx: number, cy: number, z: number) => box(cx - 6, cy - 100, z, 12, 200, 25, 'metal')
 
 /** Drawer box sides behind a front whose back face is at zFront. */
 export function drawerSides3D(openX: number, openW: number, y: number, slideLen: number, boxH: number, zFront: number, t: number): BoxShape[] {
@@ -65,6 +65,18 @@ export function drawerSides3D(openX: number, openW: number, y: number, slideLen:
     box(openX + openW - SLIDE_CLEAR - t, y, zFront - slideLen, t, boxH, slideLen),
   ]
 }
+
+/** Openable door: panel + handle, hinged on one vertical edge. */
+export const doorGroup = (id: string, panel: BoxShape, hinge: 'left' | 'right', ...rest: BoxShape[]): GroupShape =>
+  ({ kind: 'group', id, motion: { type: 'swing', hinge }, children: [panel, ...rest] })
+
+/** Openable drawer: front + box + handle, slides out ~70% of its slide length. */
+export const drawerGroup = (id: string, front: BoxShape, slideLen: number, ...rest: BoxShape[]): GroupShape =>
+  ({ kind: 'group', id, motion: { type: 'slide', travel: Math.round(slideLen * 0.7) }, children: [front, ...rest] })
+
+/** Sliding door panel: moves sideways by `travel` mm (signed). */
+export const slidingGroup = (id: string, panel: BoxShape, travel: number): GroupShape =>
+  ({ kind: 'group', id, motion: { type: 'slideX', travel: Math.round(travel) }, children: [panel] })
 
 export const backBox = (H: number, W: number) => box(2, 2, 0, W - 4, H - 4, BACK_T, 'back')
 

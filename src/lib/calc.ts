@@ -25,6 +25,7 @@ export interface Estimate {
   plan: CutPlan
   dspArea: number
   hdfArea: number
+  glassArea: number
   edgeM: number
   hinges: number
   handles: number
@@ -43,12 +44,14 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
   const plan = packParts(parts, 'DSP')
   const dspArea = area(parts, 'DSP')
   const hdfArea = area(parts, 'HDF')
+  const glassArea = area(parts, 'Glass')
   const edgeM = (parts.reduce((s, p) => s + p.edgePerPiece * p.qty, 0) / 1000) * EDGE_ALLOWANCE
   const hardware = tpl.getHardware(c).filter((h) => h.qty > 0)
   const count = (k: HardwareItem['price']) => hardware.filter((h) => h.price === k).reduce((s, h) => s + h.qty, 0)
   const hinges = count('hinge')
   const handles = count('handle')
   const slides = count('slide')
+  const trackM = count('track')
 
   const dspBilled = plan.sheetCount * SHEET_AREA_M2
   const lines: CostLine[] = [
@@ -58,10 +61,12 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
     { label: 'Hinges', qty: hinges, unit: 'pc', price: prices.hinge, total: hinges * prices.hinge },
     { label: 'Handles', qty: handles, unit: 'pc', price: prices.handle, total: handles * prices.handle },
     { label: 'Drawer slides', qty: slides, unit: 'pair', price: prices.slide, total: slides * prices.slide },
+    { label: 'Glass 4 mm (illustrative)', qty: r2(glassArea), unit: 'm²', price: prices.glass, total: glassArea * prices.glass },
+    { label: 'Aluminium track (illustrative)', qty: r2(trackM), unit: 'm', price: prices.track, total: trackM * prices.track },
   ].filter((l) => l.qty > 0)
   const total = lines.reduce((s, l) => s + l.total, 0)
 
-  return { parts, plan, dspArea, hdfArea, edgeM, hinges, handles, slides, hardware, lines, total }
+  return { parts, plan, dspArea, hdfArea, glassArea, edgeM, hinges, handles, slides, hardware, lines, total }
 }
 
 export const gel = (v: number) => `${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} GEL`

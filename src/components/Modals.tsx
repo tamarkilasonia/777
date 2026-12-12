@@ -24,6 +24,8 @@ const PRICE_FIELDS: { k: keyof Prices; label: string; unit: string }[] = [
   { k: 'hinge', label: 'Hinge', unit: 'GEL / pc' },
   { k: 'handle', label: 'Handle', unit: 'GEL / pc' },
   { k: 'slide', label: 'Drawer slides', unit: 'GEL / pair' },
+  { k: 'glass', label: 'Glass 4 mm (illustrative)', unit: 'GEL / m²' },
+  { k: 'track', label: 'Sliding track (illustrative)', unit: 'GEL / m' },
 ]
 
 export function PricesModal({ prices, onSave, onClose }: { prices: Prices; onSave: (p: Prices) => void; onClose: () => void }) {

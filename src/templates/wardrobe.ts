@@ -2,7 +2,7 @@ import type { FurnitureConfig } from '../types'
 import type { Check, HardwareItem, Shape, Template } from './types'
 import {
   BACK_T, DOOR_GAP, SHELF_SETBACK, addBack, addDrawerBoxes, backBox, box, drawerSides3D, handleH, handleV,
-  TILT_STEP, hingeInfo, hingesPerDoor, partList, plural, slideLenFor,
+  TILT_STEP, doorGroup, drawerGroup, hingeInfo, hingesPerDoor, partList, plural, slideLenFor,
 } from './common'
 
 /*
@@ -87,7 +87,7 @@ export const wardrobe: Template = {
   label: 'Wardrobe',
   labelKa: 'კარადა',
   keywords: /wardrobe|closet|armoire|კარად|გარდერობ/,
-  defaults: { height: 2200, width: 1800, depth: 600, doors: 3, shelves: 5, drawers: 2, hanging: true, back: true, dividers: 0 },
+  defaults: { height: 2200, width: 1800, depth: 600, doors: 3, shelves: 5, drawers: 2, hanging: true, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'ceiling', 'doors', 'shelves', 'drawers', 'hanging'],
   limits: { height: [600, 3000], width: [300, 4000], depth: [300, 900], doors: [1, 8], shelves: [0, 30], drawers: [0, 6] },
   validate: (c) => (c.drawers * DRAWER_PITCH > c.height * 0.6 ? { drawers: 'Too many drawers for this height' } : {}),
@@ -131,16 +131,17 @@ export const wardrobe: Template = {
     const frontZ = D - 5 - t // internal drawer fronts, 5 mm behind the carcass front
     for (let k = 0; k < s0.drawers; k++) {
       const y = t + k * DRAWER_PITCH
-      out.push(box(s0.x0 + 2, y + 5, frontZ, s0.width - 4, DRAWER_FRONT_H, t))
-      out.push(...drawerSides3D(s0.x0, s0.width, y + 15, L.slideLen, DRAWER_BOX_H, frontZ, t))
-      out.push(handleH(s0.x0 + s0.width / 2, y + 5 + DRAWER_FRONT_H / 2, frontZ + t))
+      out.push(drawerGroup(`drawer${k}`, box(s0.x0 + 2, y + 5, frontZ, s0.width - 4, DRAWER_FRONT_H, t), L.slideLen,
+        ...drawerSides3D(s0.x0, s0.width, y + 15, L.slideLen, DRAWER_BOX_H, frontZ, t),
+        handleH(s0.x0 + s0.width / 2, y + 5 + DRAWER_FRONT_H / 2, frontZ + t)))
     }
     const hang = L.sections.find((s) => s.hanging)
     if (hang) out.push({ kind: 'rail', x: hang.x0, y: L.railY, z: D / 2, len: hang.width })
     L.doors.forEach((d, i) => {
       const right = i % 2 === 0 && i !== L.doors.length - 1 // handle on the opening edge
-      out.push(box(d.x0, 2, D + 1, d.width, L.doorH, t, 'body', true))
-      out.push(handleV(right ? d.x0 + d.width - 44 : d.x0 + 44, Math.min(1050, H / 2), D + 1 + t))
+      // hinge on the side opposite the handle: pairs open in the middle, a lone door hinges on its outer side
+      out.push(doorGroup(`door${i}`, box(d.x0, 2, D + 1, d.width, L.doorH, t), right ? 'left' : 'right',
+        handleV(right ? d.x0 + d.width - 44 : d.x0 + 44, Math.min(1050, H / 2), D + 1 + t)))
     })
     return out
   },

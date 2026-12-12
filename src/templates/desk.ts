@@ -1,6 +1,6 @@
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
-import { addDrawerBoxes, box, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
+import { addDrawerBoxes, box, drawerGroup, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
 
 /*
  * Desk (მაგიდა): top on two full-depth side panels, modesty panel between the sides.
@@ -34,7 +34,7 @@ export const desk: Template = {
   label: 'Desk',
   labelKa: 'მაგიდა',
   keywords: /\bdesk\b|writing table|\btable\b|მაგიდ/,
-  defaults: { height: 750, width: 1400, depth: 700, doors: 0, shelves: 0, drawers: 3, hanging: false, back: false, dividers: 0 },
+  defaults: { height: 750, width: 1400, depth: 700, doors: 0, shelves: 0, drawers: 3, hanging: false, back: false, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'drawers'],
   fieldLabels: { drawers: 'Drawers (unit)' },
   limits: { height: [600, 900], width: [600, 2400], depth: [400, 1000], drawers: [0, 4] },
@@ -71,9 +71,9 @@ export const desk: Template = {
       const zFront = D - SETBACK - t
       for (let k = 0; k < L.n; k++) {
         const y = L.legH - (k + 1) * PITCH + 2
-        out.push(box(ox + 2, y, zFront, UNIT_W - 4, FRONT_H, t))
-        out.push(...drawerSides3D(ox, UNIT_W, y + 20, L.slideLen, BOX_H, zFront, t))
-        out.push(handleH(ox + UNIT_W / 2, y + FRONT_H / 2, zFront + t))
+        out.push(drawerGroup(`drawer${k}`, box(ox + 2, y, zFront, UNIT_W - 4, FRONT_H, t), L.slideLen,
+          ...drawerSides3D(ox, UNIT_W, y + 20, L.slideLen, BOX_H, zFront, t),
+          handleH(ox + UNIT_W / 2, y + FRONT_H / 2, zFront + t)))
       }
     }
     return out
