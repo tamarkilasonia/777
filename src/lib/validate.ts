@@ -1,36 +1,44 @@
-import type { WardrobeConfig } from '../types'
+import type { FurnitureConfig } from '../types'
 import { COLORS } from '../types'
+import { getTemplate, TEMPLATES } from '../templates'
+import type { Errors, NumKey } from '../templates/types'
 
-type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers'
+export type { Errors } from '../templates/types'
 
-export const LIMITS: Record<NumKey, [number, number]> = {
-  height: [600, 3000],
+/** Base limits; each furniture type narrows them via `limits`. */
+const BASE: Record<NumKey, [number, number]> = {
+  height: [300, 3000],
   width: [300, 4000],
-  depth: [300, 900],
+  depth: [200, 900],
   ceiling: [2000, 4500],
   thickness: [16, 25],
-  doors: [1, 8],
+  doors: [0, 8],
   shelves: [0, 30],
-  drawers: [0, 6],
+  drawers: [0, 10],
+  dividers: [0, 10],
 }
+const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers']
 
-const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers']
+export const limitsFor = (c: FurnitureConfig): Record<NumKey, [number, number]> => ({ ...BASE, ...getTemplate(c.type).limits })
 
-export type Errors = Partial<Record<keyof WardrobeConfig, string>>
-
-export function validate(c: WardrobeConfig): Errors {
+export function validate(c: FurnitureConfig): Errors {
+  const tpl = getTemplate(c.type)
+  const lim = limitsFor(c)
+  const used = new Set<string>([...tpl.fields, 'thickness'])
   const e: Errors = {}
-  for (const k of Object.keys(LIMITS) as NumKey[]) {
+  for (const k of Object.keys(lim) as NumKey[]) {
+    if (!used.has(k)) continue
     const v = c[k]
-    const [min, max] = LIMITS[k]
+    const [min, max] = lim[k]
     if (!Number.isFinite(v)) e[k] = 'Required'
     else if (v < min || v > max) e[k] = `Must be ${min}–${max}`
     else if (INT_KEYS.includes(k) && !Number.isInteger(v)) e[k] = 'Whole number'
   }
-  if (!e.height && !e.ceiling && c.height > c.ceiling) e.height = 'Higher than the room ceiling'
-  if (!e.drawers && !e.height && c.drawers * 200 > c.height * 0.6) e.drawers = 'Too many drawers for this height'
+  if (used.has('ceiling') && !e.height && !e.ceiling && c.height > c.ceiling) e.height = 'Higher than the room ceiling'
+  if (!(c.type in TEMPLATES)) e.type = 'Unknown furniture type'
   if (!c.customer.trim()) e.customer = 'Recommended'
   if (!(c.color in COLORS)) e.color = 'Unknown color'
+  if (!Object.keys(e).some((k) => k !== 'customer')) Object.assign(e, tpl.validate?.(c))
   return e
 }
 
@@ -41,15 +49,17 @@ export function hardErrors(e: Errors): Errors {
 }
 
 /** Clamped copy used for 3D/calculations so the app never breaks on bad input. */
-export function sanitize(c: WardrobeConfig): WardrobeConfig {
+export function sanitize(c: FurnitureConfig): FurnitureConfig {
   const out = { ...c }
-  for (const k of Object.keys(LIMITS) as NumKey[]) {
-    const [min, max] = LIMITS[k]
+  if (!(out.type in TEMPLATES)) out.type = 'wardrobe'
+  const lim = limitsFor(out)
+  for (const k of Object.keys(lim) as NumKey[]) {
+    const [min, max] = lim[k]
     let v = Number.isFinite(c[k]) ? c[k] : min
     v = Math.min(max, Math.max(min, v))
     out[k] = INT_KEYS.includes(k) ? Math.round(v) : v
   }
-  out.drawers = Math.min(out.drawers, Math.floor((out.height * 0.6) / 200))
+  if (typeof out.back !== 'boolean') out.back = true
   if (!(out.color in COLORS)) out.color = 'white'
-  return out
+  return getTemplate(out.type).sanitize?.(out) ?? out
 }

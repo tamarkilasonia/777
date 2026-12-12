@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import type { WardrobeConfig } from '../types'
-import { COLORS } from '../types'
+import { COLORS, type FurnitureType } from '../types'
+import { getTemplate, TEMPLATES } from '../templates'
 import { analyzeDescription, FIELD_KEYS, type AnalyzeResult, type FieldKey } from '../lib/ai'
 
 const LABELS: Record<FieldKey, string> = {
+  type: 'Type', back: 'Back', dividers: 'Dividers',
   customer: 'Customer', height: 'Height', width: 'Width', depth: 'Depth', ceiling: 'Ceiling', thickness: 'DSP',
   color: 'Color', doors: 'Doors', shelves: 'Shelves', drawers: 'Drawers', hanging: 'Hanging',
 }
 
 const fmt = (k: FieldKey, v: unknown) =>
-  k === 'color' ? COLORS[v as keyof typeof COLORS].label : k === 'hanging' ? (v ? 'yes' : 'no') : ['height', 'width', 'depth', 'ceiling', 'thickness'].includes(k) ? `${v} mm` : String(v)
+  k === 'type' ? TEMPLATES[v as FurnitureType].label : k === 'color' ? COLORS[v as keyof typeof COLORS].label : k === 'hanging' || k === 'back' ? (v ? 'yes' : 'no') : ['height', 'width', 'depth', 'ceiling', 'thickness'].includes(k) ? `${v} mm` : String(v)
 
-export default function AnalyzePanel({ description, onApply }: { description: string; onApply: (p: Partial<WardrobeConfig>) => void }) {
+export default function AnalyzePanel({ description, current, onApply }: { description: string; current: FurnitureType; onApply: (p: Partial<WardrobeConfig>) => void }) {
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<AnalyzeResult | null>(null)
 
@@ -23,7 +25,8 @@ export default function AnalyzePanel({ description, onApply }: { description: st
   const confirm = () => {
     if (!res) return
     const patch = Object.fromEntries(Object.entries(res.fields).filter(([, v]) => v !== null)) as Partial<WardrobeConfig>
-    onApply(patch)
+    // A new type first loads its defaults; extracted values then override them.
+    onApply(patch.type && patch.type !== current ? { ...getTemplate(patch.type as FurnitureType).defaults, ...patch } : patch)
     setRes(null)
   }
 

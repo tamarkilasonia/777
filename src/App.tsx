@@ -7,6 +7,8 @@ import { runChecks } from './lib/checks'
 import { findOptimization } from './lib/optimize'
 import { hasGemini } from './lib/ai'
 import { load, loadArray, usePersisted } from './lib/storage'
+import { TEMPLATES, withType } from './templates'
+import type { FurnitureType } from './types'
 import OrderForm from './components/OrderForm'
 import Viewer3D from './components/Viewer3D'
 import { ChecksTab, CuttingTab, PartsCostTab, ProductionSheet } from './components/Tabs'
@@ -24,10 +26,13 @@ const DEMO: WardrobeConfig = {
   doors: 4,
 }
 
-const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&tab=cutting&doors=0
+const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&doors=0
+const urlType = params.get('type') as FurnitureType | null
 
 export default function App() {
-  const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () => (params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG)))
+  const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () =>
+    urlType && urlType in TEMPLATES ? withType(DEFAULT_CONFIG, urlType) : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
+  )
   const [prices, setPrices] = usePersisted<Prices>('furniai.prices', () => load('furniai.prices', DEFAULT_PRICES))
   const [orders, setOrders] = usePersisted<SavedOrder[]>('furniai.orders', () => loadArray<SavedOrder>('furniai.orders'))
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'parts')
@@ -93,13 +98,13 @@ export default function App() {
           </aside>
 
           <section className="relative min-w-0 flex-1">
-            <Viewer3D cfg={safe} layout={est.layout} />
+            <Viewer3D cfg={safe} />
             <div className="absolute left-3 top-3 flex flex-col gap-1.5">
               <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur">
                 <div className="text-[11px] text-slate-400">Estimate</div>
                 <div className="text-lg font-bold text-teal-700">{gel(est.total)}</div>
                 <div className="text-[11px] text-slate-500">
-                  {safe.height}×{safe.width}×{safe.depth} mm · {est.plan.sheetCount} sheets
+                  {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} mm · {est.plan.sheetCount} sheet{est.plan.sheetCount === 1 ? '' : 's'}
                 </div>
               </div>
               {invalid && <div className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 ring-1 ring-red-200">Invalid inputs — showing nearest valid values</div>}
@@ -138,7 +143,7 @@ export default function App() {
         {modal === 'orders' && (
           <OrdersModal
             orders={orders}
-            onLoad={(o) => setCfg(o.config)}
+            onLoad={(o) => setCfg({ ...DEFAULT_CONFIG, ...o.config })}
             onDelete={(id) => setOrders((l) => l.filter((o) => o.id !== id))}
             onClose={() => setModal(null)}
           />

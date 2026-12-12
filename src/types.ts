@@ -8,7 +8,10 @@ export const COLORS: Record<ColorKey, { label: string; hex: string }> = {
   walnut: { label: 'Walnut', hex: '#6e4b32' },
 }
 
-export interface WardrobeConfig {
+export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf'
+
+export interface FurnitureConfig {
+  type: FurnitureType
   customer: string
   description: string
   height: number // mm
@@ -21,9 +24,15 @@ export interface WardrobeConfig {
   shelves: number
   drawers: number
   hanging: boolean
+  back: boolean // optional back panel (bookshelf)
+  dividers: number // vertical dividers (bookshelf)
 }
 
-export const DEFAULT_CONFIG: WardrobeConfig = {
+/** Kept for older imports: the config is now shared by all furniture types. */
+export type WardrobeConfig = FurnitureConfig
+
+export const DEFAULT_CONFIG: FurnitureConfig = {
+  type: 'wardrobe',
   customer: '',
   description: '',
   height: 2200,
@@ -36,6 +45,8 @@ export const DEFAULT_CONFIG: WardrobeConfig = {
   shelves: 5,
   drawers: 2,
   hanging: true,
+  back: true,
+  dividers: 0,
 }
 
 export interface Prices {

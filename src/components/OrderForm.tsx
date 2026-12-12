@@ -3,6 +3,8 @@ import type { WardrobeConfig } from '../types'
 import { COLORS, type ColorKey } from '../types'
 import type { Errors } from '../lib/validate'
 import AnalyzePanel from './AnalyzePanel'
+import { getTemplate, TEMPLATES, TYPE_ORDER, withType } from '../templates'
+import type { FieldKey } from '../templates/types'
 
 interface Props {
   cfg: WardrobeConfig
@@ -41,8 +43,29 @@ function Num({ k, label, unit, cfg, errors, onChange, step = 1 }: { k: keyof War
 
 export default function OrderForm(props: Props) {
   const { cfg, errors, onChange } = props
+  const tpl = getTemplate(cfg.type)
+  const has = (f: FieldKey) => tpl.fields.includes(f)
+  const lbl = (f: FieldKey, d: string) => tpl.fieldLabels?.[f] ?? d
+  const counts = (['doors', 'shelves', 'drawers', 'dividers'] as const).filter(has)
+  const DEF_LABELS = { doors: 'Doors', shelves: 'Shelves', drawers: 'Drawers', dividers: 'Dividers' }
   return (
     <div className="space-y-5 p-4">
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Furniture type</h2>
+        <div className="grid grid-cols-2 gap-1.5">
+          {TYPE_ORDER.map((t) => (
+            <button
+              key={t}
+              onClick={() => t !== cfg.type && onChange(withType(cfg, t))}
+              className={`rounded-md border px-2 py-1.5 text-left text-xs ${cfg.type === t ? 'border-teal-500 bg-teal-50 text-teal-800 ring-1 ring-teal-500' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
+            >
+              <div className="font-medium">{TEMPLATES[t].label}</div>
+              <div className="text-[11px] text-slate-400">{TEMPLATES[t].labelKa}</div>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Order</h2>
         <Field label="Customer" error={errors.customer} soft>
@@ -57,7 +80,7 @@ export default function OrderForm(props: Props) {
             onChange={(e) => onChange({ description: e.target.value })}
           />
         </Field>
-        <AnalyzePanel description={cfg.description} onApply={onChange} />
+        <AnalyzePanel description={cfg.description} current={cfg.type} onApply={onChange} />
       </section>
 
       <section className="space-y-3">
@@ -67,7 +90,7 @@ export default function OrderForm(props: Props) {
           <Num {...props} k="width" label="Width" unit="mm" />
           <Num {...props} k="depth" label="Depth" unit="mm" />
         </div>
-        <Num {...props} k="ceiling" label="Room ceiling height" unit="mm" />
+        {has('ceiling') && <Num {...props} k="ceiling" label="Room ceiling height" unit="mm" />}
       </section>
 
       <section className="space-y-3">
@@ -99,15 +122,17 @@ export default function OrderForm(props: Props) {
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Interior</h2>
-        <div className="grid grid-cols-3 gap-2">
-          <Num {...props} k="doors" label="Doors" />
-          <Num {...props} k="shelves" label="Shelves" />
-          <Num {...props} k="drawers" label="Drawers" />
-        </div>
-        <label className="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-          <span>Hanging section (rail)</span>
-          <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={cfg.hanging} onChange={(e) => onChange({ hanging: e.target.checked })} />
-        </label>
+        {counts.length > 0 && (
+          <div className="grid grid-cols-3 gap-2">
+            {counts.map((k) => <Num key={k} {...props} k={k} label={lbl(k, DEF_LABELS[k])} />)}
+          </div>
+        )}
+        {(['hanging', 'back'] as const).filter(has).map((k) => (
+          <label key={k} className="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
+            <span>{lbl(k, k === 'hanging' ? 'Hanging section (rail)' : 'Back panel (HDF)')}</span>
+            <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={cfg[k]} onChange={(e) => onChange({ [k]: e.target.checked })} />
+          </label>
+        ))}
       </section>
     </div>
   )

@@ -4,6 +4,8 @@ import { gel, type Estimate } from '../lib/calc'
 import type { Check } from '../lib/checks'
 import type { Optimization } from '../lib/optimize'
 import { KERF, SHEET_L, SHEET_W } from '../lib/cutting'
+import { getTemplate } from '../templates'
+import { TILT_STEP } from '../templates/common'
 
 const th = 'px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400'
 const td = 'px-2 py-1.5'
@@ -178,31 +180,22 @@ export function CuttingTab({ est, opt, onApply }: { est: Estimate; opt: Optimiza
 }
 
 export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeConfig; est: Estimate; checks: Check[]; onPrint?: () => void }) {
-  const L = est.layout
+  const tpl = getTemplate(cfg.type)
   const errs = checks.filter((c) => c.severity === 'error')
-  const s0 = L.sections[0]
-  const hang = L.sections.find((s) => s.hanging)
-  const shelves = L.sections.reduce((s, x) => s + x.shelfYs.length, 0)
   const diag = Math.round(Math.sqrt(cfg.height ** 2 + cfg.depth ** 2))
+  const tilt = `Stand the carcass up — tilt diagonal ${diag} mm vs ceiling ${cfg.ceiling} mm${diag > cfg.ceiling ? ' ⚠ WILL NOT FIT — resolve before cutting!' : ' (OK)'}.`
+  const banded = [...new Set(est.parts.filter((p) => p.edgePerPiece > 0).map((p) => `${p.name.toLowerCase()} (${p.edgeNote})`))]
   const steps = [
-    `Cut ${est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0)} DSP parts from ${est.plan.sheetCount} sheet(s) per the cutting plan; HDF back and drawer bottoms separately. Check dimensions ±0.5 mm.`,
-    `Edge-band (${est.edgeM.toFixed(1)} m): front edges of sides, top, bottom${L.dividerXs.length ? ', dividers' : ''}${shelves ? ', shelves' : ''}; all 4 edges of doors${cfg.drawers ? ' and drawer fronts' : ''}.`,
-    `Drill: 35 mm hinge cups — ${est.hinges / Math.max(1, cfg.doors)} per door; hinge plates on sides${L.dividerXs.length ? '/dividers' : ''}${shelves ? '; shelf-pin holes' : ''}${cfg.drawers ? `; slide holes in section 1 (${cfg.drawers} × ${L.slideLen} mm)` : ''}.`,
-    `Assemble carcass lying on its back: sides + top + bottom (top/bottom between sides) with confirmat screws.`,
-    ...(L.dividerXs.length ? [`Fit ${L.dividerXs.length} divider(s) at ${L.dividerXs.map((x) => Math.round(x)).join(', ')} mm from the left outer edge.`] : []),
-    `Check both diagonals are equal (±2 mm), then nail the 3 mm HDF back${est.parts.some((p) => p.name.includes('split')) ? ' (2 pieces, joint on a divider)' : ''}.`,
-    `Stand the carcass up — tilt diagonal ${diag} mm vs ceiling ${cfg.ceiling} mm${diag > cfg.ceiling ? ' ⚠ WILL NOT FIT — resolve before cutting!' : ' (OK)'}.`,
-    ...(cfg.drawers ? [`Mount ${cfg.drawers} pair(s) of slides in section 1; assemble ${cfg.drawers} drawer box(es) and fit fronts and handles.`] : []),
-    ...(shelves ? [`Insert ${shelves} shelf/shelves on pins (${shelves * 4} supports).`] : []),
-    ...(hang ? [`Mount hanging rail (${Math.round(hang.width)} mm) at ${Math.round(L.railY)} mm from the floor.`] : []),
-    `Hang ${cfg.doors} doors, adjust to 2 mm gaps, mount ${cfg.doors} handles.`,
-    `Final QC: doors aligned, drawers run smoothly, clean and label for delivery.`,
+    `Cut ${est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0)} DSP parts from ${est.plan.sheetCount} sheet(s) per the cutting plan; HDF parts separately. Check dimensions ±0.5 mm.`,
+    `Edge-band (${est.edgeM.toFixed(1)} m): ${banded.join(', ')}.`,
+    ...tpl.getSteps(cfg, { sheets: est.plan.sheetCount, edgeM: est.edgeM, hinges: est.hinges }).map((s) => (s === TILT_STEP ? tilt : s)),
+    'Final QC: fronts aligned, drawers run smoothly, clean and label for delivery.',
   ]
   return (
     <div className="space-y-4 text-xs">
       <div className="flex items-start justify-between">
         <div>
-          <h3 className="text-base font-bold">Production order</h3>
+          <h3 className="text-base font-bold">Production order — {tpl.label}</h3>
           <div className="text-slate-500">{cfg.customer || 'No customer'} · {new Date().toLocaleDateString()}</div>
         </div>
         {onPrint && <button onClick={onPrint} className="rounded-md bg-teal-600 px-3 py-1.5 font-medium text-white hover:bg-teal-700 print:hidden">🖨 Print</button>}
@@ -210,8 +203,9 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-white p-3">
         <div>Size (H×W×D): <b>{cfg.height}×{cfg.width}×{cfg.depth} mm</b></div>
         <div>Material: <b>DSP {cfg.thickness} mm, {COLORS[cfg.color].label}</b></div>
-        <div>Doors: <b>{cfg.doors}</b> · Shelves: <b>{shelves}</b> · Drawers: <b>{s0.drawers}</b></div>
-        <div>Hanging section: <b>{hang ? 'yes' : 'no'}</b> · Sheets: <b>{est.plan.sheetCount}</b></div>
+        <div>Type: <b>{tpl.label} ({tpl.labelKa})</b></div>
+        <div>Sheets: <b>{est.plan.sheetCount}</b> · Parts: <b>{est.parts.reduce((s, p) => s + p.qty, 0)}</b></div>
+        <div className="col-span-2">{tpl.summary(cfg)}</div>
         {cfg.description && <div className="col-span-2 text-slate-500">Note: {cfg.description}</div>}
       </div>
       {errs.length > 0 && (

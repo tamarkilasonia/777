@@ -1,5 +1,6 @@
-import type { ColorKey, WardrobeConfig } from '../types'
+import type { ColorKey, FurnitureType, WardrobeConfig } from '../types'
 import { COLORS } from '../types'
+import { detectType, TEMPLATES } from '../templates'
 
 /*
  * Description -> WardrobeConfig fields.
@@ -8,8 +9,8 @@ import { COLORS } from '../types'
  * Local demo only: VITE_ env vars are bundled into the client.
  */
 
-export type FieldKey = 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging'
-export const FIELD_KEYS: FieldKey[] = ['customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging']
+export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers'
+export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers']
 export type Extracted = { [K in FieldKey]: WardrobeConfig[K] | null }
 
 export interface AnalyzeResult {
@@ -34,7 +35,8 @@ const toInt = (v: unknown): number | null => (typeof v === 'number' && Number.is
 
 const PROMPT = `You extract wardrobe order data from a description written in Georgian or English.
 Return ONLY JSON with exactly these keys:
-{"customer": string|null,
+{"type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|null,
+ "customer": string|null,
  "height": {"value": number, "unit": "mm"|"cm"|"m"}|null,
  "width": {"value": number, "unit": "mm"|"cm"|"m"}|null,
  "depth": {"value": number, "unit": "mm"|"cm"|"m"}|null,
@@ -42,9 +44,11 @@ Return ONLY JSON with exactly these keys:
  "thickness": number|null,
  "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
  "doors": integer|null, "shelves": integer|null, "drawers": integer|null,
- "hanging": boolean|null}
+ "hanging": boolean|null, "back": boolean|null, "dividers": integer|null}
 Rules: copy values exactly as written, with the unit as written (bare numbers for sizes = "mm").
 "AxBxC" means height x width x depth. thickness = DSP board thickness in mm.
+type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk (მაგიდა), bookshelf (სტელაჟი).
+back = whether a back panel is wanted (bookshelf), only if stated. dividers = number of vertical dividers, only if stated.
 hanging = true if a hanging rail / clothes hanging section is mentioned, false only if explicitly excluded.
 If something is not stated, use null. Never guess, never compute, never invent.
 Description:
@@ -73,6 +77,9 @@ async function callGemini(text: string): Promise<Extracted> {
   out.shelves = toInt(j.shelves)
   out.drawers = toInt(j.drawers)
   out.hanging = typeof j.hanging === 'boolean' ? j.hanging : null
+  out.back = typeof j.back === 'boolean' ? j.back : null
+  out.dividers = toInt(j.dividers)
+  out.type = typeof j.type === 'string' && j.type in TEMPLATES ? (j.type as FurnitureType) : null
   return out
 }
 
@@ -82,7 +89,8 @@ const NUM = '(\\d+(?:[.,]\\d+)?)\\s*(mm|cm|m|მმ|სმ|მ)?(?![a-zა-ჰ])
 const unitOf = (u?: string) => (u === 'სმ' ? 'cm' : u === 'მ' ? 'm' : u === 'მმ' ? 'mm' : u)
 const findNum = (text: string, words: string[]): number | null => {
   for (const w of words) {
-    const m = text.match(new RegExp(`${w}[^\\d]{0,15}${NUM}`, 'i')) ?? text.match(new RegExp(`${NUM}\\s*(?:-?\\s*)${w}`, 'i'))
+    // "160 cm wide" (number first) wins over "wide, 75 cm" (word first)
+    const m = text.match(new RegExp(`${NUM}\\s*(?:-?\\s*)${w}`, 'i')) ?? text.match(new RegExp(`${w}[^\\d]{0,15}${NUM}`, 'i'))
     if (m) return toMm(m[1], unitOf(m[2]))
   }
   return null
@@ -98,6 +106,7 @@ const findCount = (text: string, words: string[]): number | null => {
 export function regexParse(text: string): Extracted {
   const t = text.toLowerCase()
   const out = empty()
+  out.type = detectType(t)
   const dims = t.match(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*[x×*]\\s*(\\d+(?:[.,]\\d+)?)\\s*[x×*]\\s*(\\d+(?:[.,]\\d+)?)\\s*(mm|cm|m|მმ|სმ|მ)?`))
   if (dims) {
     const u = unitOf(dims[4])
@@ -105,9 +114,9 @@ export function regexParse(text: string): Extracted {
     out.width = toMm(dims[2], u)
     out.depth = toMm(dims[3], u)
   }
-  out.height ??= findNum(t, ['height', 'სიმაღლე', 'სიმაღლით'])
-  out.width ??= findNum(t, ['width', 'სიგანე', 'სიგანით'])
-  out.depth ??= findNum(t, ['depth', 'სიღრმე', 'სიღრმით'])
+  out.height ??= findNum(t, ['height', 'high', 'tall', 'სიმაღლე', 'სიმაღლით'])
+  out.width ??= findNum(t, ['width', 'wide', 'სიგანე', 'სიგანით'])
+  out.depth ??= findNum(t, ['depth', 'deep', 'სიღრმე', 'სიღრმით'])
   out.ceiling = findNum(t, ['ceiling', 'ჭერი', 'ჭერის სიმაღლე', 'ჭერამდე'])
   const th = t.match(/(\d{2})\s*(?:mm|მმ)?\s*(?:dsp|ლამინ|ldsp|დსპ)/i) ?? t.match(/(?:dsp|დსპ)\s*(\d{2})/i)
   out.thickness = th ? Number(th[1]) : null
@@ -118,6 +127,9 @@ export function regexParse(text: string): Extracted {
   if (/(no|without)\s+shelves|თაროს გარეშე|თაროების გარეშე/.test(t)) out.shelves = 0
   if (/(no|without)\s+(hanging|rail)|საკიდის გარეშე/.test(t)) out.hanging = false
   else if (/hanging|rail|hanger|საკიდ|ჩამოსაკიდ|შტანგ/.test(t)) out.hanging = true
+  if (/(no|without|open)\s+back|უკანა კედლის გარეშე|ზურგის გარეშე/.test(t)) out.back = false
+  else if (/with\s+(a\s+)?back|back panel|უკანა კედლით|ზურგით/.test(t)) out.back = true
+  out.dividers = findCount(t, ['dividers?', 'partitions?', 'ტიხარი', 'ტიხრით', 'ტიხრები'])
   const colors: [RegExp, ColorKey][] = [
     [/white|თეთრ/, 'white'],
     [/anthracite|black|ანტრაციტ|შავ|მუქი ნაცრ/, 'anthracite'],
