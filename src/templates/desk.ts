@@ -33,7 +33,7 @@ export const desk: Template = {
   id: 'desk',
   label: 'Desk',
   labelKa: 'მაგიდა',
-  keywords: /\bdesk\b|writing table|\btable\b|მაგიდ/,
+  keywords: /\bdesk\b|writing table|computer table|office table|საწერ|კომპიუტერის მაგიდ|სამუშაო მაგიდ/,
   defaults: { height: 750, width: 1400, depth: 700, doors: 0, shelves: 0, drawers: 3, hanging: false, back: false, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'drawers'],
   fieldLabels: { drawers: 'Drawers (unit)' },

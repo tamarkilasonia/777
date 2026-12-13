@@ -61,11 +61,17 @@ function Seg<T extends string>({ label, value, options, onPick }: { label: strin
   )
 }
 
-export default function OrderForm(props: Props) {
-  const { cfg, errors, onChange } = props
+export default function OrderForm(rawProps: Props) {
+  const { cfg, errors } = rawProps
   const tpl = getTemplate(cfg.type)
+  // template may link fields / apply presets (e.g. round table: depth = diameter)
+  const onChange = (patch: Partial<WardrobeConfig>) => rawProps.onChange(tpl.adjust ? tpl.adjust(cfg, patch) : patch)
+  const props = { ...rawProps, onChange }
   const has = (f: FieldKey) => tpl.fields.includes(f)
-  const lbl = (f: FieldKey, d: string) => tpl.fieldLabels?.[f] ?? d
+  const labels = typeof tpl.fieldLabels === 'function' ? tpl.fieldLabels(cfg) : tpl.fieldLabels
+  const lbl = (f: FieldKey, d: string) => labels?.[f] ?? d
+  const hideDepth = tpl.hideDepth?.(cfg) ?? false
+  const curvedTop = cfg.tableShape === 'round' || cfg.tableShape === 'oval'
   const counts = (['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions'] as const).filter(has)
   const DEF_LABELS = { doors: 'Doors', shelves: 'Shelves', drawers: 'Drawers', dividers: 'Dividers', seats: 'Seats', cushions: 'Cushions' }
   return (
@@ -76,7 +82,7 @@ export default function OrderForm(props: Props) {
           {TYPE_ORDER.map((t) => (
             <button
               key={t}
-              onClick={() => t !== cfg.type && onChange(withType(cfg, t))}
+              onClick={() => t !== cfg.type && rawProps.onChange(withType(cfg, t))}
               className={`rounded-md border px-2 py-1.5 text-left text-xs ${cfg.type === t ? 'border-teal-500 bg-teal-50 text-teal-800 ring-1 ring-teal-500' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
             >
               <div className="font-medium">{TEMPLATES[t].label}</div>
@@ -100,15 +106,15 @@ export default function OrderForm(props: Props) {
             onChange={(e) => onChange({ description: e.target.value })}
           />
         </Field>
-        <AnalyzePanel cfg={cfg} onApply={onChange} />
+        <AnalyzePanel cfg={cfg} onApply={rawProps.onChange} />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Dimensions</h2>
-        <div className="grid grid-cols-3 gap-2">
+        <div className={`grid gap-2 ${hideDepth ? 'grid-cols-2' : 'grid-cols-3'}`}>
           <Num {...props} k="height" label="Height" unit="mm" />
           <Num {...props} k="width" label={lbl('width', 'Width')} unit="mm" />
-          <Num {...props} k="depth" label="Depth" unit="mm" />
+          {!hideDepth && <Num {...props} k="depth" label={lbl('depth', 'Depth')} unit="mm" />}
         </div>
         {has('ceiling') && <Num {...props} k="ceiling" label="Room ceiling height" unit="mm" />}
       </section>
@@ -116,9 +122,9 @@ export default function OrderForm(props: Props) {
       {!tpl.upholstered && <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Material</h2>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="DSP thickness">
+          <Field label={lbl('thickness', 'DSP thickness')}>
             <select className={`${input} border-slate-200`} value={cfg.thickness} onChange={(e) => onChange({ thickness: Number(e.target.value) })}>
-              {[16, 18, 25].map((t) => <option key={t} value={t}>{t} mm</option>)}
+              {(tpl.thicknesses ?? [16, 18, 25]).map((t) => <option key={t} value={t}>{t} mm</option>)}
             </select>
           </Field>
           <Field label="Color" error={errors.color}>
@@ -141,7 +147,13 @@ export default function OrderForm(props: Props) {
       </section>}
 
       <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tpl.upholstered ? 'Sofa options' : 'Interior'}</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tpl.optionsTitle ?? (tpl.upholstered ? 'Sofa options' : 'Interior')}</h2>
+        {has('tableShape') && <Seg label="Top shape" value={cfg.tableShape} options={[['rect', 'Rect.'], ['square', 'Square'], ['round', 'Round'], ['oval', 'Oval']]} onPick={(v) => onChange({ tableShape: v })} />}
+        {has('tableBase') && (curvedTop
+          ? <Seg label="Base" value={cfg.tableBase} options={[['legs', '4 legs'], ['pedestal', 'Pedestal']]} onPick={(v) => onChange({ tableBase: v })} />
+          : <p className="text-[11px] text-slate-500">Base: 4 legs <span className="text-slate-400">(pedestal available for round / oval tops)</span></p>)}
+        {has('legMat') && <Seg label={cfg.tableBase === 'pedestal' && curvedTop ? 'Column material' : 'Leg material'} value={cfg.legMat} options={[['wood', 'Wood'], ['metal', 'Metal']]} onPick={(v) => onChange({ legMat: v })} />}
+        {has('baseDia') && cfg.tableBase === 'pedestal' && curvedTop && <Num {...props} k="baseDia" label="Base disc Ø" unit="mm" />}
         {has('sofaShape') && <Seg label="Shape" value={cfg.sofaShape} options={[['straight', 'Straight'], ['curved', 'Curved']]} onPick={(v) => onChange({ sofaShape: v })} />}
         {has('armrests') && <Seg label="Armrests" value={cfg.armrests} options={[['rounded', 'Rounded'], ['square', 'Square']]} onPick={(v) => onChange({ armrests: v })} />}
         {counts.length > 0 && (
@@ -166,9 +178,9 @@ export default function OrderForm(props: Props) {
           </Field>
         )}
         {has('doorWidth') && <Num {...props} k="doorWidth" label="Door width (delivery)" unit="mm" />}
-        {(['hanging', 'back'] as const).filter(has).map((k) => (
+        {(['hanging', 'back', 'apron'] as const).filter(has).filter((k) => k !== 'apron' || !(cfg.tableBase === 'pedestal' && curvedTop)).map((k) => (
           <label key={k} className="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-            <span>{lbl(k, k === 'hanging' ? 'Hanging section (rail)' : 'Back panel (HDF)')}</span>
+            <span>{lbl(k, { hanging: 'Hanging section (rail)', back: 'Back panel (HDF)', apron: 'Apron (frame under the top)' }[k])}</span>
             <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={cfg[k]} onChange={(e) => onChange({ [k]: e.target.checked })} />
           </label>
         ))}

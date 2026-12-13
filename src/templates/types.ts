@@ -14,7 +14,7 @@ export interface HardwareItem {
   name: string
   qty: number
   unit: string
-  price?: 'hinge' | 'handle' | 'slide' | 'track' | 'plywood' | 'foam' | 'fabric' | 'leg' // priced via Prices; otherwise listed only
+  price?: 'hinge' | 'handle' | 'slide' | 'track' | 'plywood' | 'foam' | 'fabric' | 'leg' | 'tableLegWood' | 'tableLegMetal' | 'pedestal' // priced via Prices; otherwise listed only
 }
 
 export type Mat = 'body' | 'back' | 'metal' | 'glass' | 'fabric' | 'wood'
@@ -32,10 +32,12 @@ export type Motion =
   | { type: 'slideX'; travel: number } // sliding door, sideways along x (signed)
 /** Movable part; children[0] is the door panel / drawer front, the rest move with it. */
 export interface GroupShape { kind: 'group'; id: string; motion: Motion; children: BoxShape[] }
-export type Shape = BoxShape | RailShape | GroupShape
+/** Vertical cylinder centred at (cx, cz), bottom at y; rx ≠ rz → elliptic (oval). */
+export interface CylShape { kind: 'cyl'; cx: number; y: number; cz: number; rx: number; rz: number; h: number; mat: Mat }
+export type Shape = BoxShape | RailShape | GroupShape | CylShape
 
-export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'seats' | 'cushions' | 'doorWidth'
-export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front' | 'seats' | 'cushions' | 'sofaShape' | 'armrests' | 'fabric' | 'doorWidth'
+export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'seats' | 'cushions' | 'doorWidth' | 'baseDia'
+export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front' | 'seats' | 'cushions' | 'sofaShape' | 'armrests' | 'fabric' | 'doorWidth' | 'tableShape' | 'tableBase' | 'legMat' | 'apron' | 'baseDia' | 'thickness'
 export type Errors = Partial<Record<keyof FurnitureConfig, string>>
 
 export interface StepContext {
@@ -56,7 +58,15 @@ export interface Template {
   keywords: RegExp
   defaults: Pick<FurnitureConfig, 'height' | 'width' | 'depth'> & Partial<FurnitureConfig>
   fields: FieldKey[]
-  fieldLabels?: Partial<Record<FieldKey, string>>
+  fieldLabels?: Partial<Record<FieldKey, string>> | ((c: FurnitureConfig) => Partial<Record<FieldKey, string>>)
+  /** Hide the depth input (e.g. round / square table: depth = width). */
+  hideDepth?: (c: FurnitureConfig) => boolean
+  /** DSP thickness options (default 16/18/25). */
+  thicknesses?: number[]
+  /** Title of the options section in the form. */
+  optionsTitle?: string
+  /** Adjust a form patch before it is applied (presets, linked fields). */
+  adjust?: (c: FurnitureConfig, patch: Partial<FurnitureConfig>) => Partial<FurnitureConfig>
   limits: Partial<Record<NumKey, [number, number]>>
   validate?: (c: FurnitureConfig) => Errors
   sanitize?: (c: FurnitureConfig) => FurnitureConfig

@@ -6,6 +6,7 @@ import { kitchen } from './kitchen'
 import { desk } from './desk'
 import { bookshelf } from './bookshelf'
 import { sofa } from './sofa'
+import { table } from './table'
 
 export const TEMPLATES: Record<FurnitureType, Template> = {
   wardrobe,
@@ -14,13 +15,14 @@ export const TEMPLATES: Record<FurnitureType, Template> = {
   desk,
   bookshelf,
   sofa,
+  table,
 }
 
 /** Order shown in the type selector. */
-export const TYPE_ORDER: FurnitureType[] = ['wardrobe', 'chest', 'kitchen', 'desk', 'bookshelf', 'sofa']
+export const TYPE_ORDER: FurnitureType[] = ['wardrobe', 'chest', 'kitchen', 'desk', 'table', 'bookshelf', 'sofa']
 
 /** Order used when detecting a type from text: specific phrases before generic ones. */
-const DETECT_ORDER: FurnitureType[] = ['sofa', 'kitchen', 'chest', 'bookshelf', 'desk', 'wardrobe']
+const DETECT_ORDER: FurnitureType[] = ['sofa', 'desk', 'table', 'kitchen', 'chest', 'bookshelf', 'wardrobe'] // desk (writing table) before dining table
 
 export const getTemplate = (t: FurnitureType | undefined): Template => TEMPLATES[t ?? 'wardrobe'] ?? wardrobe
 

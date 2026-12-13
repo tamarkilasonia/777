@@ -19,6 +19,7 @@ const BASE: Record<NumKey, [number, number]> = {
   seats: [1, 6],
   cushions: [0, 10],
   doorWidth: [500, 1500],
+  baseDia: [300, 900],
 }
 const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions']
 
@@ -68,5 +69,9 @@ export function sanitize(c: FurnitureConfig): FurnitureConfig {
   if (out.armrests !== 'square') out.armrests = 'rounded'
   if (!(out.fabric in FABRICS)) out.fabric = 'grey'
   if (!(out.color in COLORS)) out.color = 'white'
+  if (!['rect', 'square', 'round', 'oval'].includes(out.tableShape)) out.tableShape = 'rect'
+  if (out.tableBase !== 'pedestal') out.tableBase = 'legs'
+  if (out.legMat !== 'metal') out.legMat = 'wood'
+  if (typeof out.apron !== 'boolean') out.apron = true
   return getTemplate(out.type).sanitize?.(out) ?? out
 }

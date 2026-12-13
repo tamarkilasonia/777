@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import type { FurnitureType, Prices, SavedOrder } from '../types'
+import type { Prices, SavedOrder } from '../types'
 import { gel } from '../lib/calc'
 import { DEFAULT_PROFILE, hourlyRate, monthlyOverhead, overheadPerOrder, type WorkshopProfile } from '../lib/workshop'
-import { TEMPLATES } from '../templates'
+import { TEMPLATES, TYPE_ORDER as TYPES } from '../templates'
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -31,9 +31,11 @@ const PRICE_FIELDS: { k: keyof Prices; label: string; unit: string }[] = [
   { k: 'foam', label: 'Foam', unit: 'GEL / m³' },
   { k: 'fabric', label: 'Fabric', unit: 'GEL / m²' },
   { k: 'leg', label: 'Sofa leg', unit: 'GEL / pc' },
+  { k: 'tableLegWood', label: 'Table leg, wood', unit: 'GEL / pc' },
+  { k: 'tableLegMetal', label: 'Table leg, metal', unit: 'GEL / pc' },
+  { k: 'pedestal', label: 'Table pedestal', unit: 'GEL / pc' },
 ]
 
-const TYPES: FurnitureType[] = ['wardrobe', 'chest', 'kitchen', 'desk', 'bookshelf', 'sofa']
 const OVERHEAD: { k: keyof WorkshopProfile['overhead']; label: string }[] = [
   { k: 'rent', label: 'Rent' },
   { k: 'electricity', label: 'Electricity' },

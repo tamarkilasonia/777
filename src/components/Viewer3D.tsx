@@ -5,7 +5,7 @@ import type { Group, Vector3 } from 'three'
 import type { FurnitureConfig } from '../types'
 import { COLORS, FABRICS } from '../types'
 import { getTemplate } from '../templates'
-import type { BoxShape, GroupShape, Shape } from '../templates/types'
+import type { BoxShape, CylShape, GroupShape, Shape } from '../templates/types'
 
 const S = 0.001 // mm -> m
 type View = 'front' | 'side' | '3d'
@@ -128,6 +128,18 @@ function blockers(shapes: Shape[]): Record<string, string[]> {
   return out
 }
 
+/** Vertical cylinder; scaled in x/z for an elliptic (oval) top. */
+function Cyl({ s, ctx }: { s: CylShape; ctx: Ctx }) {
+  const metal = s.mat === 'metal'
+  return (
+    <mesh position={[(s.cx - ctx.W / 2) * S, (s.y + s.h / 2) * S, (s.cz - ctx.D / 2) * S]} scale={[s.rx * S, 1, s.rz * S]} castShadow receiveShadow>
+      <cylinderGeometry args={[1, 1, s.h * S, 96]} />
+      <meshStandardMaterial color={metal ? METAL : s.mat === 'wood' ? '#5b3b26' : ctx.body} metalness={metal ? 0.45 : 0} roughness={metal ? 0.35 : 0.7} />
+      {s.mat === 'body' && <Edges color="#475569" threshold={15} />}
+    </mesh>
+  )
+}
+
 function Furniture({ cfg, shapes, open, setOpen }: { cfg: FurnitureConfig; shapes: Shape[]; open: OpenMap; setOpen: (f: (o: OpenMap) => OpenMap) => void }) {
   const ctx: Ctx = { W: cfg.width, D: cfg.depth, body: COLORS[cfg.color].hex, fabric: FABRICS[cfg.fabric]?.hex ?? '#9ca3af' }
   const [hover, setHover] = useState<string | null>(null)
@@ -158,6 +170,7 @@ function Furniture({ cfg, shapes, open, setOpen }: { cfg: FurnitureConfig; shape
               <meshStandardMaterial color={METAL} metalness={0.9} roughness={0.25} />
             </mesh>
           )
+        if (s.kind === 'cyl') return <Cyl key={i} s={s} ctx={ctx} />
         if (s.kind === 'group')
           return <Mover key={s.id} g={s} ctx={ctx} open={!!open[s.id]} hot={hover === s.id} onToggle={toggle} onHover={setHover} />
         return <Box key={i} s={s} ctx={ctx} origin={centre} />
@@ -173,7 +186,7 @@ function CameraRig({ view, nonce, cfg }: { view: View; nonce: number; cfg: Furni
     const h = cfg.height * S
     const dist = Math.max(cfg.height, cfg.width) * S * 1.9 + 0.6
     const pos: [number, number, number] =
-      view === 'front' ? [0, h / 2, dist] : view === 'side' ? [dist, h / 2, 0] : [dist * 0.55, h * 0.75, dist * 0.85]
+      view === 'front' ? [0, h / 2, dist] : view === 'side' ? [dist, h / 2, 0] : [dist * 0.55, cfg.type === 'table' ? h + dist * 0.4 : h * 0.75, dist * 0.85] // table: look down onto the top
     camera.position.set(...pos)
     controls?.target.set(0, h / 2, 0)
     controls?.update()

@@ -30,7 +30,7 @@ const DEMO: WardrobeConfig = {
 
 const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&open=1
 const urlType = params.get('type') as FurnitureType | null
-const URL_OPTS = ['front', 'sofaShape', 'armrests', 'fabric'] as const // e.g. ?type=sofa&sofaShape=curved&fabric=green
+const URL_OPTS = ['front', 'sofaShape', 'armrests', 'fabric', 'tableShape', 'tableBase', 'legMat'] as const // e.g. ?type=sofa&sofaShape=curved&fabric=green
 
 /** Chevron on the inner edge of a side panel: collapses it. */
 function EdgeToggle({ side, onClick }: { side: 'left' | 'right'; onClick: () => void }) {
@@ -73,7 +73,11 @@ function AiBadge() {
 export default function App() {
   const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () =>
     urlType && urlType in TEMPLATES
-      ? sanitize({ ...withType(DEFAULT_CONFIG, urlType), ...Object.fromEntries(URL_OPTS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])) })
+      ? (() => {
+          const base = withType(DEFAULT_CONFIG, urlType)
+          const opts = Object.fromEntries(URL_OPTS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])) as Partial<WardrobeConfig>
+          return sanitize({ ...base, ...(TEMPLATES[urlType].adjust?.(base, opts) ?? opts) })
+        })()
       : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
   )
   const [profile, setProfile] = usePersisted<WorkshopProfile>(PROFILE_KEY, loadProfile)

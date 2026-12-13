@@ -8,7 +8,7 @@ export const COLORS: Record<ColorKey, { label: string; hex: string }> = {
   walnut: { label: 'Walnut', hex: '#6e4b32' },
 }
 
-export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf' | 'sofa'
+export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf' | 'sofa' | 'table'
 
 export type FabricKey = 'grey' | 'beige' | 'green' | 'blue' | 'anthracite' | 'terracotta'
 
@@ -45,7 +45,15 @@ export interface FurnitureConfig {
   armrests: 'rounded' | 'square'
   fabric: FabricKey
   doorWidth: number // mm, narrowest door on the delivery route
+  // dining table
+  tableShape: TableShape
+  tableBase: 'legs' | 'pedestal' // pedestal only for round / oval tops
+  legMat: 'wood' | 'metal'
+  apron: boolean // frame (rails) under the top, between the legs
+  baseDia: number // mm, pedestal base disc diameter
 }
+
+export type TableShape = 'rect' | 'square' | 'round' | 'oval'
 
 export type FrontType = 'open' | 'glass'
 
@@ -75,6 +83,11 @@ export const DEFAULT_CONFIG: FurnitureConfig = {
   armrests: 'rounded',
   fabric: 'grey',
   doorWidth: 800,
+  tableShape: 'rect',
+  tableBase: 'legs',
+  legMat: 'wood',
+  apron: true,
+  baseDia: 600,
 }
 
 export interface Prices {
@@ -90,9 +103,12 @@ export interface Prices {
   foam: number // GEL / m3 (illustrative)
   fabric: number // GEL / m2 (illustrative)
   leg: number // GEL / pc (illustrative)
+  tableLegWood: number // GEL / pc (illustrative)
+  tableLegMetal: number // GEL / pc (illustrative)
+  pedestal: number // GEL / pc, column + base disc (illustrative)
 }
 
-export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20, glass: 60, track: 15, plywood: 30, foam: 300, fabric: 25, leg: 10 }
+export const DEFAULT_PRICES: Prices = { dsp: 35, hdf: 15, edge: 1, hinge: 4, handle: 8, slide: 20, glass: 60, track: 15, plywood: 30, foam: 300, fabric: 25, leg: 10, tableLegWood: 25, tableLegMetal: 45, pedestal: 220 }
 
 export interface Part {
   id: string

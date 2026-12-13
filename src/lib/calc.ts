@@ -70,6 +70,12 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
       const label = { plywood: 'Plywood frame (rough)', foam: 'Foam (rough)', fabric: 'Fabric +15% waste (rough)', leg: 'Legs' }[k]
       return { label, qty: k === 'foam' ? Math.round(qty * 1000) / 1000 : r2(qty), unit: item?.unit ?? '', price: prices[k], total: qty * prices[k] }
     }),
+    // dining table base (bought parts)
+    ...(['tableLegWood', 'tableLegMetal', 'pedestal'] as const).map((k) => {
+      const qty = count(k)
+      const label = { tableLegWood: 'Table legs (wood)', tableLegMetal: 'Table legs (metal)', pedestal: 'Pedestal (column + base disc)' }[k]
+      return { label, qty, unit: 'pc', price: prices[k], total: qty * prices[k] }
+    }),
   ].filter((l) => l.qty > 0)
   const total = lines.reduce((s, l) => s + l.total, 0)
 

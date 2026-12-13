@@ -1,5 +1,5 @@
 import type { ColorKey, FurnitureType, WardrobeConfig } from '../types'
-import { COLORS, FABRICS, type FabricKey } from '../types'
+import { COLORS, FABRICS, type FabricKey, type TableShape } from '../types'
 import { detectType, TEMPLATES } from '../templates'
 import { generateJSON, hasKey } from './gemini'
 import { resizeImage } from './image'
@@ -11,8 +11,8 @@ import { resizeImage } from './image'
  * Local demo only: VITE_ env vars are bundled into the client.
  */
 
-export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front' | 'sofaShape' | 'seats' | 'armrests' | 'fabric'
-export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front', 'sofaShape', 'seats', 'armrests', 'fabric']
+export type FieldKey = 'type' | 'customer' | 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'color' | 'doors' | 'shelves' | 'drawers' | 'hanging' | 'back' | 'dividers' | 'front' | 'sofaShape' | 'seats' | 'armrests' | 'fabric' | 'tableShape' | 'tableBase' | 'legMat'
+export const FIELD_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth', 'ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front', 'sofaShape', 'seats', 'armrests', 'fabric', 'tableShape', 'tableBase', 'legMat']
 export type Extracted = { [K in FieldKey]: WardrobeConfig[K] | null }
 
 export interface AnalyzeResult {
@@ -22,15 +22,29 @@ export interface AnalyzeResult {
   note?: string
 }
 
+const COMMON_KEYS: FieldKey[] = ['type', 'customer', 'height', 'width', 'depth']
 const SOFA_KEYS: FieldKey[] = ['sofaShape', 'seats', 'armrests', 'fabric']
+const TABLE_KEYS: FieldKey[] = ['thickness', 'color', 'tableShape', 'tableBase', 'legMat', 'seats']
 const CABINET_KEYS: FieldKey[] = ['ceiling', 'thickness', 'color', 'doors', 'shelves', 'drawers', 'hanging', 'back', 'dividers', 'front']
+
+/** Fields that belong to a type (all fields when the type is unknown). */
+export const keysForType = (t: FurnitureType | null): FieldKey[] =>
+  !t ? FIELD_KEYS : [...COMMON_KEYS, ...(t === 'sofa' ? SOFA_KEYS : t === 'table' ? TABLE_KEYS : CABINET_KEYS)]
 
 /** Drop fields that do not belong to the detected type (e.g. fabric on a wardrobe, doors on a sofa). */
 export function pruneForType(f: Extracted): Extracted {
   if (!f.type) return f
-  const drop = f.type === 'sofa' ? CABINET_KEYS : SOFA_KEYS
-  return { ...f, ...Object.fromEntries(drop.map((k) => [k, null])) }
+  const keep = new Set(keysForType(f.type))
+  return Object.fromEntries(FIELD_KEYS.map((k) => [k, keep.has(k) ? f[k] : null])) as Extracted
 }
+
+const TABLE_SHAPES: [RegExp, TableShape][] = [
+  [/oval|ellip|ოვალ/, 'oval'],
+  [/round|circular|მრგვალ|წრიულ/, 'round'],
+  [/square|კვადრატ/, 'square'],
+  [/rectang|მართკუთხ/, 'rect'],
+]
+const asShape = (v: unknown): TableShape | null => (v === 'rect' || v === 'square' || v === 'round' || v === 'oval' ? v : null)
 
 const FABRIC_WORDS: [RegExp, FabricKey][] = [
   [/green|მწვან/, 'green'],
@@ -54,7 +68,7 @@ const toInt = (v: unknown): number | null => (typeof v === 'number' && Number.is
 
 const PROMPT = `You extract wardrobe order data from a description written in Georgian or English.
 Return ONLY JSON with exactly these keys:
-{"type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"sofa"|null,
+{"type": "wardrobe"|"chest"|"kitchen"|"desk"|"table"|"bookshelf"|"sofa"|null,
  "customer": string|null,
  "height": {"value": number, "unit": "mm"|"cm"|"m"}|null,
  "width": {"value": number, "unit": "mm"|"cm"|"m"}|null,
@@ -66,10 +80,13 @@ Return ONLY JSON with exactly these keys:
  "hanging": boolean|null, "back": boolean|null, "dividers": integer|null,
  "front": "open"|"glass"|null,
  "sofaShape": "straight"|"curved"|null, "seats": integer|null, "armrests": "rounded"|"square"|null,
- "fabric": "grey"|"beige"|"green"|"blue"|"anthracite"|"terracotta"|null}
+ "fabric": "grey"|"beige"|"green"|"blue"|"anthracite"|"terracotta"|null,
+ "tableShape": "rect"|"square"|"round"|"oval"|null, "diameter": {"value": number, "unit": "mm"|"cm"|"m"}|null,
+ "tableBase": "legs"|"pedestal"|null, "legMat": "wood"|"metal"|null}
 Rules: copy values exactly as written, with the unit as written (bare numbers for sizes = "mm").
 "AxBxC" means height x width x depth. thickness = DSP board thickness in mm.
-type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk (მაგიდა), bookshelf (სტელაჟი), sofa (დივანი).
+type: wardrobe (კარადა), chest = chest of drawers (კომოდი), kitchen = kitchen base cabinet (სამზარეულოს კარადა), desk = writing/computer desk (საწერი მაგიდა), table = dining table or any other table (მაგიდა, სასადილო მაგიდა), bookshelf (სტელაჟი), sofa (დივანი).
+Table only: "AxB" = length x width (put length in "width", width in "depth"); "AxBxC" = length x width x height. tableShape: round = მრგვალი, oval = ოვალური, square = კვადრატული, rect = მართკუთხა. diameter (დიამეტრი) for round tables. seats = number of seats/people (6 ადგილი, 6 კაცზე). tableBase: pedestal = single central column/leg, legs = 4 legs. legMat: wood (ხის), metal (ლითონის/მეტალის). thickness = top thickness in mm.
 Sofa only: sofaShape (curved = მრგვალი/მოხრილი), seats = number of seats (e.g. "3-seater", "3 ადგილიანი"), fabric colour (green = მწვანე, beige = ბეჟი, blue = ლურჯი); for a sofa leave "color" null.
 back = whether a back panel is wanted (bookshelf), only if stated. dividers = number of vertical dividers, only if stated.
 front = "glass" for sliding glass doors (მინის / სრიალა კარები), "open" only if explicitly open; else null.
@@ -101,6 +118,15 @@ async function callGemini(text: string): Promise<{ fields: Extracted; model: str
   out.armrests = j.armrests === 'rounded' || j.armrests === 'square' ? j.armrests : null
   out.fabric = asFabric(j.fabric)
   out.type = typeof j.type === 'string' && j.type in TEMPLATES ? (j.type as FurnitureType) : null
+  out.tableShape = asShape(j.tableShape)
+  out.tableBase = j.tableBase === 'legs' || j.tableBase === 'pedestal' ? j.tableBase : null
+  out.legMat = j.legMat === 'wood' || j.legMat === 'metal' ? j.legMat : null
+  const dia = j.diameter ? toMm(j.diameter.value, j.diameter.unit) : null
+  if (dia) {
+    out.width = out.depth = dia
+    out.tableShape ??= 'round'
+  }
+  if (out.type === 'table' && (out.tableShape === 'round' || out.tableShape === 'square') && out.width) out.depth = out.width
   return { fields: pruneForType(out), model }
 }
 
@@ -125,6 +151,20 @@ const findCount = (text: string, words: string[]): number | null => {
   return null
 }
 
+/** Table sizes: "1600x900" = L×W; "1600x900x750" = L×W×H (a lone 650–800 mm value is the height). */
+function tableDims(t: string, out: Extracted) {
+  const m = t.match(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*[x×*]\\s*(\\d+(?:[.,]\\d+)?)(?:\\s*[x×*]\\s*(\\d+(?:[.,]\\d+)?))?\\s*(mm|cm|m|მმ|სმ|მ)?`))
+  if (!m) return
+  const raw = [m[1], m[2], m[3]].filter(Boolean).map((x) => Number(x!.replace(',', '.')))
+  const u = unitOf(m[4]) ?? (raw.every((x) => x < 300) ? 'cm' : undefined) // "90x90" without a unit = cm for a table
+  const v = [m[1], m[2], m[3]].filter(Boolean).map((x) => toMm(x, u)).filter((x): x is number => x !== null)
+  const hIdx = v.length === 3 ? v.findIndex((x) => x >= 650 && x <= 800) : -1
+  const h = v.length === 3 ? v.splice(hIdx >= 0 ? hIdx : 2, 1)[0] : null
+  out.width = v[0] ?? null
+  out.depth = v[1] ?? null
+  out.height = h
+}
+
 export function regexParse(text: string): Extracted {
   const t = text.toLowerCase()
   const out = empty()
@@ -136,11 +176,13 @@ export function regexParse(text: string): Extracted {
     out.width = toMm(dims[2], u)
     out.depth = toMm(dims[3], u)
   }
+  if (out.type === 'table') tableDims(t, out)
   out.height ??= findNum(t, ['height', 'high', 'tall', 'სიმაღლე', 'სიმაღლით'])
+  out.width ??= findNum(t, ['length', 'long', 'სიგრძე', 'სიგრძით'])
   out.width ??= findNum(t, ['width', 'wide', 'სიგანე', 'სიგანით'])
   out.depth ??= findNum(t, ['depth', 'deep', 'სიღრმე', 'სიღრმით'])
   out.ceiling = findNum(t, ['ceiling', 'ჭერი', 'ჭერის სიმაღლე', 'ჭერამდე'])
-  const th = t.match(/(\d{2})\s*(?:mm|მმ)?\s*(?:dsp|ლამინ|ldsp|დსპ)/i) ?? t.match(/(?:dsp|დსპ)\s*(\d{2})/i)
+  const th = t.match(/(\d{2})\s*(?:mm|მმ)?\s*(?:dsp|ლამინ|ldsp|დსპ|top|ზედაპირ|დაფ)/i) ?? t.match(/(?:dsp|დსპ)\s*(\d{2})/i)
   out.thickness = th ? Number(th[1]) : null
   out.doors = findCount(t, ['doors?', 'კარი', 'კარით', 'კარიანი', 'კარს'])
   out.shelves = findCount(t, ['shel(?:f|ves)', 'თარო', 'თაროთი', 'თაროს'])
@@ -167,7 +209,21 @@ export function regexParse(text: string): Extracted {
   // sofa
   if (/curved|round(ed)? sofa|semi-?circular|მრგვალ|მოხრილ|რკალ/.test(t)) out.sofaShape = 'curved'
   else if (/straight|სწორი/.test(t)) out.sofaShape = 'straight'
-  out.seats = findCount(t, ['seater', 'seats?', 'ადგილიანი', 'ადგილი', 'ადგილ'])
+  out.seats = findCount(t, ['seater', 'seats?', 'people', 'persons?', 'ადგილიანი', 'ადგილი', 'ადგილ', 'კაცზე', 'კაციანი', 'პერსონ'])
+  // dining table
+  out.tableShape = TABLE_SHAPES.find(([re]) => re.test(t))?.[1] ?? null
+  if (/pedestal|central (leg|column)|single leg|one leg|ცენტრალურ|ერთ ფეხზე|ერთფეხა/.test(t)) out.tableBase = 'pedestal'
+  else if (/\blegs\b|ფეხით|ფეხზე|ფეხები/.test(t)) out.tableBase = 'legs'
+  if (/metal|steel|ლითონ|მეტალ|რკინ/.test(t)) out.legMat = 'metal'
+  else if (/wood(en)? leg|solid wood|ხის ფეხ|ხის/.test(t)) out.legMat = 'wood'
+  if (out.type === 'table') {
+    const dia = findNum(t, ['diameter', 'ø', 'დიამეტრით', 'დიამეტრი'])
+    if (dia) {
+      out.width = out.depth = dia
+      out.tableShape ??= 'round'
+    }
+    if ((out.tableShape === 'round' || out.tableShape === 'square') && out.width) out.depth = out.width
+  }
   if (/square arm|კვადრატული სახელურ|სწორკუთხა სახელურ/.test(t)) out.armrests = 'square'
   else if (/round(ed)? arm|მომრგვალებული სახელურ/.test(t)) out.armrests = 'rounded'
   out.fabric = FABRIC_WORDS.find(([re]) => re.test(t))?.[1] ?? null
@@ -207,15 +263,17 @@ export interface PhotoResult {
 const PHOTO_PROMPT = `You see a photo of a piece of furniture, plus an optional employee description (Georgian or English).
 Return ONLY JSON with exactly these keys:
 {"object": string (short English name of the main object, e.g. "wardrobe", "sofa"),
- "type": "wardrobe"|"chest"|"kitchen"|"desk"|"bookshelf"|"sofa"|"other",
+ "type": "wardrobe"|"chest"|"kitchen"|"desk"|"table"|"bookshelf"|"sofa"|"other",
  "doors": integer|null, "drawers": integer|null, "shelves": integer|null, "dividers": integer|null,
  "hanging": boolean|null, "front": "open"|"hinged"|"sliding_glass"|null, "mirror": boolean|null,
  "color": "white"|"grey"|"anthracite"|"oak"|"walnut"|null,
  "sofaShape": "straight"|"curved"|null, "seats": integer|null, "armrests": "rounded"|"square"|null,
  "fabric": "grey"|"beige"|"green"|"blue"|"anthracite"|"terracotta"|null,
+ "tableShape": "rect"|"square"|"round"|"oval"|null, "tableBase": "legs"|"pedestal"|null, "legMat": "wood"|"metal"|null,
  "ratio": {"h": number, "w": number, "d": number}|null}
 Rules:
 - type: chest = chest of drawers; kitchen = kitchen base cabinet; bookshelf = shelving unit / bookcase; sofa = upholstered sofa/couch; "other" for anything else (bed, chair, armchair, table lamp, ...).
+- table = dining/kitchen table (desk = writing desk). Table only: tableShape, tableBase (pedestal = one central column), legMat, color = top colour.
 - Sofa only: sofaShape, seats (seat cushions / places), armrests, fabric = closest colour; doors/shelves/color = null.
 - Count only what is clearly visible. Not visible or unsure = null. Never guess.
 - shelves = total visible shelves; dividers = vertical internal partitions; hanging = clothes rail visible.
@@ -256,6 +314,10 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     fields.seats = count(j.seats)
     fields.armrests = j.armrests === 'rounded' || j.armrests === 'square' ? j.armrests : null
     fields.fabric = asFabric(j.fabric)
+    fields.tableShape = asShape(j.tableShape)
+    fields.tableBase = j.tableBase === 'legs' || j.tableBase === 'pedestal' ? j.tableBase : null
+    fields.legMat = j.legMat === 'wood' || j.legMat === 'metal' ? j.legMat : null
+    if (type === 'table') fields.seats = null // chairs in a photo are not the order's seat count
     const notes: string[] = []
     if (j.front === 'sliding_glass') fields.front = 'glass'
     else if (j.front === 'open') fields.front = 'open'
@@ -270,7 +332,7 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     if (mirror) notes.push('Mirror detected — not modelled yet; add it to the order note.')
     const r = j.ratio && typeof j.ratio === 'object' ? j.ratio : null
     const ratio = r && posNum(r.h) && posNum(r.w) && posNum(r.d) ? { h: r.h, w: r.w, d: r.d } : null
-    return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields: pruneForType(fields), mirror: type === 'sofa' ? null : mirror, hinged: hinged && type !== 'sofa', ratio, notes }
+    return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields: pruneForType(fields), mirror: type === 'sofa' || type === 'table' ? null : mirror, hinged: hinged && type !== 'sofa' && type !== 'table', ratio, notes }
   } catch (e) {
     return demo(`AI error: ${errMsg(e)} — photo not analysed; fields from the description (demo parser).`)
   }
