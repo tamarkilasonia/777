@@ -18,7 +18,9 @@ available stable "flash" model via models.list and shows its name in the header 
   from the ratio is offered, labelled "estimated — measure on site". Unsupported objects (e.g. sofa) leave the form unchanged.
 Without a key or on an API error: short error + built-in regex parser ("Demo Mode").
 
-Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&open=1` (all doors and drawers open), `&front=glass` (bookshelf with sliding glass), `?type=sofa&sofaShape=curved&fabric=green`, `&panels=none|left|right` (collapse side panels).
+Demo deep links: `/?demo=1` (preset order with an optimization hint), `&tab=cutting|checks|production`, `&open=1` (all doors and drawers open), `&front=glass` (bookshelf with sliding glass), `?type=sofa&sofaShape=curved&fabric=green`, `&panels=none|left|right` (collapse side panels), `&modal=settings` (workshop settings), `&doc=quote` (Ctrl+P prints the customer quote).
+
+Pricing (`src/lib/workshop.ts`, deterministic): A materials + hardware, B labor (per item or salary ÷ hours × hours per item), C overhead (monthly fixed costs ÷ orders per month) = full production cost, D margin (% or multiplier: A × k), E VAT (optional 18%) = customer price. The workshop profile is stored in localStorage (`furniai.workshop`). The customer quote shows only the customer price; the production sheet shows no prices.
 
 Furniture types live in `src/templates/` (wardrobe, chest, kitchen, desk, bookshelf, sofa — the sofa is an upholstered concept with a rough estimate).
 

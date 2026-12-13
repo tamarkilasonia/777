@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Prices, SavedOrder, WardrobeConfig } from './types'
-import { DEFAULT_CONFIG, DEFAULT_PRICES } from './types'
+import { flushSync } from 'react-dom'
+import type { SavedOrder, WardrobeConfig } from './types'
+import { DEFAULT_CONFIG } from './types'
 import { validate, sanitize, hardErrors } from './lib/validate'
 import { estimate, gel } from './lib/calc'
 import { runChecks } from './lib/checks'
 import { findOptimization } from './lib/optimize'
 import { resolveModel, useAiStatus } from './lib/gemini'
 import { load, loadArray, usePersisted } from './lib/storage'
+import { computePricing, loadProfile, PROFILE_KEY, type WorkshopProfile } from './lib/workshop'
 import { TEMPLATES, withType } from './templates'
 import type { FurnitureType } from './types'
 import OrderForm from './components/OrderForm'
 import Viewer3D from './components/Viewer3D'
-import { ChecksTab, CuttingTab, PartsCostTab, ProductionSheet } from './components/Tabs'
-import { OrdersModal, PricesModal } from './components/Modals'
+import { ChecksTab, CuttingTab, PartsCostTab, ProductionSheet, QuoteSheet } from './components/Tabs'
+import { OrdersModal, WorkshopModal } from './components/Modals'
 
 type Tab = 'parts' | 'checks' | 'cutting' | 'production'
 
@@ -74,7 +76,8 @@ export default function App() {
       ? sanitize({ ...withType(DEFAULT_CONFIG, urlType), ...Object.fromEntries(URL_OPTS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])) })
       : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
   )
-  const [prices, setPrices] = usePersisted<Prices>('furniai.prices', () => load('furniai.prices', DEFAULT_PRICES))
+  const [profile, setProfile] = usePersisted<WorkshopProfile>(PROFILE_KEY, loadProfile)
+  const prices = profile.prices
   const [orders, setOrders] = usePersisted<SavedOrder[]>('furniai.orders', () => loadArray<SavedOrder>('furniai.orders'))
   // ?panels=none|left|right (demo deep link) overrides the remembered panel state
   const [panels, setPanels] = usePersisted('furniai.panels', () => {
@@ -82,13 +85,15 @@ export default function App() {
     return p ? { left: p === 'left', right: p === 'right' } : load('furniai.panels', { left: true, right: true })
   })
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'parts')
-  const [modal, setModal] = useState<'prices' | 'orders' | null>(null)
+  const [modal, setModal] = useState<'prices' | 'orders' | null>(params.get('modal') === 'settings' ? 'prices' : null)
   const [toast, setToast] = useState('')
+  const [printDoc, setPrintDoc] = useState<'production' | 'quote'>(params.get('doc') === 'quote' ? 'quote' : 'production')
 
   const errors = useMemo(() => validate(cfg), [cfg])
   const safe = useMemo(() => sanitize(cfg), [cfg])
   const est = useMemo(() => estimate(safe, prices), [safe, prices])
   const checks = useMemo(() => runChecks(safe, est), [safe, est])
+  const pricing = useMemo(() => computePricing(est.total, safe.type, profile), [est.total, safe.type, profile])
   const upholstered = !!TEMPLATES[safe.type].upholstered
   const opt = useMemo(() => (upholstered ? null : findOptimization(safe, prices)), [safe, prices, upholstered])
   const invalid = Object.keys(hardErrors(errors)).length > 0
@@ -99,9 +104,15 @@ export default function App() {
     setTimeout(() => setToast(''), 2200)
   }
   const save = () => {
-    const o: SavedOrder = { id: crypto.randomUUID(), savedAt: new Date().toISOString(), config: safe, total: Math.round(est.total) }
+    const o: SavedOrder = { id: crypto.randomUUID(), savedAt: new Date().toISOString(), config: safe, total: Math.round(est.total), cost: Math.round(pricing.cost), customerPrice: Math.round(pricing.customer) }
     setOrders((list) => [o, ...list])
     flash('Order saved')
+  }
+
+  const print = (doc: 'production' | 'quote') => {
+    flushSync(() => setPrintDoc(doc))
+    window.print()
+    setPrintDoc('production') // Ctrl+P keeps printing the price-free production sheet
   }
 
   const nErr = checks.filter((c) => c.severity === 'error').length
@@ -134,7 +145,7 @@ export default function App() {
             <button className={hbtn} onClick={() => setCfg(DEMO)}>Demo order</button>
             <button className={hbtn} onClick={() => setCfg(DEFAULT_CONFIG)}>New</button>
             <button className={hbtn} onClick={() => setModal('orders')}>Orders ({orders.length})</button>
-            <button className={hbtn} onClick={() => setModal('prices')}>Prices</button>
+            <button className={hbtn} onClick={() => setModal('prices')}>Workshop settings</button>
             <button className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700" onClick={save}>Save order</button>
           </div>
         </header>
@@ -150,8 +161,9 @@ export default function App() {
             <Viewer3D cfg={safe} onDetails={panels.left && panels.right ? undefined : () => setPanels({ left: true, right: true })} />
             <div className="absolute left-3 top-3 flex flex-col gap-1.5">
               <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur">
-                <div className="text-[11px] text-slate-400">Estimate</div>
-                <div className="text-lg font-bold text-teal-700">{gel(est.total)}</div>
+                <div className="text-[11px] text-slate-400">Customer price{profile.vat ? ' incl. VAT' : ''}</div>
+                <div className="text-lg font-bold leading-tight text-teal-700">{gel(pricing.customer)}</div>
+                <div className="text-[11px] text-slate-500">cost {gel(pricing.cost)}</div>
                 <div className="text-[11px] text-slate-500">
                   {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} mm · {upholstered ? 'rough estimate' : `${est.plan.sheetCount} sheet${est.plan.sheetCount === 1 ? '' : 's'}`}
                 </div>
@@ -180,17 +192,17 @@ export default function App() {
               ))}
             </nav>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              {tab === 'parts' && <PartsCostTab est={est} upholstered={upholstered} onEditPrices={() => setModal('prices')} />}
+              {tab === 'parts' && <PartsCostTab est={est} pricing={pricing} upholstered={upholstered} onEditPrices={() => setModal('prices')} onQuote={() => print('quote')} />}
               {tab === 'checks' && <ChecksTab checks={checks} onFix={update} />}
               {tab === 'cutting' && <CuttingTab est={est} opt={opt} onApply={update} upholstered={upholstered} />}
-              {tab === 'production' && <ProductionSheet cfg={safe} est={est} checks={checks} onPrint={() => window.print()} />}
+              {tab === 'production' && <ProductionSheet cfg={safe} est={est} checks={checks} onPrint={() => print('production')} />}
             </div>
           </aside>
           {!panels.right && <CollapsedStrip side="right" onOpen={() => setPanels((p) => ({ ...p, right: true }))} />}
         </main>
 
         {toast && <div className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
-        {modal === 'prices' && <PricesModal prices={prices} onSave={setPrices} onClose={() => setModal(null)} />}
+        {modal === 'prices' && <WorkshopModal profile={profile} onSave={setProfile} onClose={() => setModal(null)} />}
         {modal === 'orders' && (
           <OrdersModal
             orders={orders}
@@ -202,8 +214,14 @@ export default function App() {
       </div>
 
       <div className="print-only p-2">
-        <div className="mb-3 text-sm font-bold text-teal-700">FurniAI</div>
-        <ProductionSheet cfg={safe} est={est} checks={checks} />
+        {printDoc === 'quote' ? (
+          <QuoteSheet cfg={safe} pricing={pricing} profile={profile} />
+        ) : (
+          <>
+            <div className="mb-3 text-sm font-bold text-teal-700">{profile.name} · FurniAI</div>
+            <ProductionSheet cfg={safe} est={est} checks={checks} />
+          </>
+        )}
       </div>
     </>
   )

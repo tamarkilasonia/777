@@ -110,5 +110,7 @@ export interface SavedOrder {
   id: string
   savedAt: string
   config: WardrobeConfig
-  total: number
+  total: number // A: materials + hardware
+  cost?: number // full production cost (A+B+C)
+  customerPrice?: number
 }

@@ -6,6 +6,7 @@ import type { Optimization } from '../lib/optimize'
 import { KERF, SHEET_L, SHEET_W } from '../lib/cutting'
 import { getTemplate } from '../templates'
 import { TILT_STEP } from '../templates/common'
+import type { Pricing, WorkshopProfile } from '../lib/workshop'
 
 const th = 'px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400'
 const td = 'px-2 py-1.5'
@@ -39,7 +40,7 @@ export function PartsTable({ est }: { est: Estimate }) {
   )
 }
 
-export function PartsCostTab({ est, onEditPrices, upholstered }: { est: Estimate; onEditPrices: () => void; upholstered?: boolean }) {
+export function PartsCostTab({ est, pricing, onEditPrices, onQuote, upholstered }: { est: Estimate; pricing: Pricing; onEditPrices: () => void; onQuote: () => void; upholstered?: boolean }) {
   const hw = (k: string) => est.hardware.filter((h) => h.price === k).reduce((s, h) => s + h.qty, 0)
   const stat = (label: string, value: string) => (
     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
@@ -68,7 +69,7 @@ export function PartsCostTab({ est, onEditPrices, upholstered }: { est: Estimate
       </div>
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Cost estimate</h3>
+          <h3 className="text-sm font-semibold">A · Materials & hardware</h3>
           <button onClick={onEditPrices} className="text-xs font-medium text-teal-700 hover:underline">Edit prices</button>
         </div>
         <table className="w-full text-xs">
@@ -81,7 +82,7 @@ export function PartsCostTab({ est, onEditPrices, upholstered }: { est: Estimate
               </tr>
             ))}
             <tr>
-              <td className="pt-2 text-sm font-semibold" colSpan={2}>Total (materials + hardware)</td>
+              <td className="pt-2 text-sm font-semibold" colSpan={2}>A · Materials + hardware</td>
               <td className="pt-2 text-right text-base font-bold tabular-nums text-teal-700">{gel(est.total)}</td>
             </tr>
           </tbody>
@@ -89,8 +90,51 @@ export function PartsCostTab({ est, onEditPrices, upholstered }: { est: Estimate
         <p className="mt-2 text-[11px] text-slate-400">
           {upholstered
             ? 'Rough estimate for an upholstered concept — illustrative prices; springs, dacron and labour not included.'
-            : 'Estimate only. DSP billed by full sheets; labour, rail and screws not included.'}
+            : 'Estimate only. DSP billed by full sheets; rail and screws not included.'}
         </p>
+      </div>
+      <PriceBreakdown p={pricing} onEdit={onEditPrices} onQuote={onQuote} />
+    </div>
+  )
+}
+
+function PriceBreakdown({ p, onEdit, onQuote }: { p: Pricing; onEdit: () => void; onQuote: () => void }) {
+  const line = (k: string, label: string, v: number, note: string) => (
+    <tr className="border-b border-slate-100">
+      <td className="w-6 py-1.5 font-semibold text-slate-400">{k}</td>
+      <td className="py-1.5">{label}</td>
+      <td className="py-1.5 text-right text-[11px] text-slate-400">{note}</td>
+      <td className={`py-1.5 text-right font-medium tabular-nums ${v < 0 ? 'text-red-600' : ''}`}>{v < 0 ? '−' : '+'} {gel(Math.abs(v))}</td>
+    </tr>
+  )
+  const total = (label: string, v: number, big?: boolean) => (
+    <tr className={big ? '' : 'border-b border-slate-200 bg-slate-50'}>
+      <td />
+      <td className={`py-2 font-semibold ${big ? 'text-sm' : ''}`} colSpan={2}>= {label}</td>
+      <td className={`py-2 text-right font-bold tabular-nums ${big ? 'text-lg text-teal-700' : ''}`}>{gel(v)}</td>
+    </tr>
+  )
+  return (
+    <div className="rounded-lg border border-teal-200 bg-white p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-sm font-semibold">Price breakdown</h3>
+        <button onClick={onEdit} className="text-xs font-medium text-teal-700 hover:underline">Workshop settings</button>
+      </div>
+      <table className="w-full text-xs">
+        <tbody>
+          {line('A', 'Materials + hardware', p.A, '')}
+          {line('B', 'Labor', p.B, p.notes.B)}
+          {line('C', 'Overhead', p.C, p.notes.C)}
+          {total('Full production cost', p.cost)}
+          {line('D', 'Margin', p.D, p.notes.D)}
+          {line('E', 'VAT', p.E, p.notes.E)}
+          {total('Customer price', p.customer, true)}
+        </tbody>
+      </table>
+      {p.D < 0 && <p className="mt-1 text-[11px] font-medium text-red-600">⚠ Multiplier price is below full production cost — this order loses money.</p>}
+      <div className="mt-2 flex items-center justify-between">
+        <p className="text-[11px] text-slate-400">Deterministic calculation from your workshop settings.</p>
+        <button onClick={onQuote} className="rounded-md bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700">🖨 Customer quote</button>
       </div>
     </div>
   )
@@ -255,6 +299,55 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
         <div className="border-t border-slate-300 pt-1">Cut by</div>
         <div className="border-t border-slate-300 pt-1">Assembled by</div>
         <div className="border-t border-slate-300 pt-1">QC</div>
+      </div>
+    </div>
+  )
+}
+
+/** Customer-facing quote: customer price only, no cost breakdown. */
+export function QuoteSheet({ cfg, pricing, profile }: { cfg: WardrobeConfig; pricing: Pricing; profile: WorkshopProfile }) {
+  const tpl = getTemplate(cfg.type)
+  const today = new Date()
+  const valid = new Date(today.getTime() + 14 * 864e5)
+  const no = `Q-${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}-${String(Math.round(pricing.customer)).slice(-3).padStart(3, '0')}`
+  return (
+    <div className="space-y-5 text-sm">
+      <div className="flex items-start justify-between border-b border-slate-300 pb-3">
+        <div>
+          <div className="text-lg font-bold">{profile.name}</div>
+          <div className="text-xs text-slate-500">Price quote · ფასის შეთავაზება</div>
+        </div>
+        <div className="text-right text-xs text-slate-600">
+          <div>No. <b>{no}</b></div>
+          <div>Date: {today.toLocaleDateString()}</div>
+          <div>Valid until: {valid.toLocaleDateString()}</div>
+        </div>
+      </div>
+      <div className="text-xs">Customer: <b className="text-sm">{cfg.customer || '—'}</b></div>
+      <table className="w-full text-xs">
+        <tbody>
+          <tr className="border-b border-slate-200"><td className="w-40 py-1.5 text-slate-500">Item</td><td className="py-1.5 font-medium">{tpl.label} ({tpl.labelKa})</td></tr>
+          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{tpl.upholstered ? 'Size (H×L×D)' : 'Size (H×W×D)'}</td><td className="py-1.5">{cfg.height} × {cfg.width} × {cfg.depth} mm</td></tr>
+          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">Material</td><td className="py-1.5">{tpl.upholstered ? `${FABRICS[cfg.fabric].label} fabric, foam, plywood frame` : `DSP ${cfg.thickness} mm, ${COLORS[cfg.color].label}`}</td></tr>
+          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">Configuration</td><td className="py-1.5">{tpl.summary(cfg)}</td></tr>
+          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">Quantity</td><td className="py-1.5">1</td></tr>
+        </tbody>
+      </table>
+      <div className="flex items-end justify-between rounded-lg border-2 border-teal-600 p-4">
+        <div className="text-sm font-semibold">Price · ფასი</div>
+        <div className="text-right">
+          <div className="text-2xl font-bold">{gel(pricing.customer)}</div>
+          <div className="text-xs text-slate-500">{profile.vat ? `incl. VAT ${profile.vatPct}%` : 'VAT not applicable (not a VAT payer)'}</div>
+        </div>
+      </div>
+      <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600">
+        <li>Price includes materials, hardware, manufacturing and assembly at the workshop.</li>
+        <li>Final dimensions are confirmed by measurement on site; changes may affect the price.</li>
+        <li>This quote is valid for 14 days.</li>
+      </ul>
+      <div className="grid grid-cols-2 gap-8 pt-10 text-xs text-slate-400">
+        <div className="border-t border-slate-300 pt-1">Workshop</div>
+        <div className="border-t border-slate-300 pt-1">Customer</div>
       </div>
     </div>
   )
