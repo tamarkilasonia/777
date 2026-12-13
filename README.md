@@ -1,4 +1,4 @@
-# FurniAI — hackathon MVP
+# ესკიზი (Eskizi) — hackathon MVP
 
 AI pre-production assistant for furniture workshops: wardrobe order → live 3D, parts & cost,
 design checks, cutting plan, production sheet. No backend; data in localStorage.

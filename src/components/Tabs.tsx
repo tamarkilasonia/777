@@ -75,16 +75,16 @@ export function PartsCostTab({ est, pricing, onEditPrices, onQuote, upholstered 
         </div>
         <table className="w-full text-xs">
           <tbody>
-            {est.lines.map((l) => (
+            {[...est.lines, ...pricing.extraLines].map((l) => (
               <tr key={l.label} className="border-b border-slate-100">
                 <td className="py-1.5">{l.label}</td>
-                <td className="py-1.5 text-right tabular-nums text-slate-500">{l.qty} {l.unit} × {l.price}</td>
-                <td className="py-1.5 text-right font-medium tabular-nums">{gel(l.total)}</td>
+                <td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums text-slate-500">{l.unit === '%' ? `${l.qty}% × ${gel(l.price)}` : `${l.qty} ${l.unit} × ${l.price}`}</td>
+                <td className="whitespace-nowrap py-1.5 pl-2 text-right font-medium tabular-nums">{gel(l.total)}</td>
               </tr>
             ))}
             <tr>
               <td className="pt-2 text-sm font-semibold" colSpan={2}>{T.parts.totalA}</td>
-              <td className="pt-2 text-right text-base font-bold tabular-nums text-teal-700">{gel(est.total)}</td>
+              <td className="whitespace-nowrap pt-2 text-right text-base font-bold tabular-nums text-teal-700">{gel(pricing.A)}</td>
             </tr>
           </tbody>
         </table>
@@ -130,6 +130,13 @@ function PriceBreakdown({ p, onEdit, onQuote }: { p: Pricing; onEdit: () => void
           {line('D', T.breakdown.D, p.D, p.notes.D)}
           {line('E', T.breakdown.E, p.E, p.notes.E)}
           {total(T.breakdown.customer, p.customer, true)}
+          {p.qty > 1 && (
+            <tr className="text-slate-500">
+              <td />
+              <td className="py-1" colSpan={2}>{T.breakdown.perUnit(p.qty)}</td>
+              <td className="py-1 text-right tabular-nums">{T.breakdown.unitLine(gel(p.perUnit.cost), gel(p.perUnit.customer))}</td>
+            </tr>
+          )}
         </tbody>
       </table>
       {p.D < 0 && <p className="mt-1 text-[11px] font-medium text-red-600">{T.breakdown.loss}</p>}
@@ -159,7 +166,7 @@ export function ChecksTab({ checks, onFix }: { checks: Check[]; onFix: (p: Parti
         {errs ? T.checks.errors(errs) : warns ? T.checks.warnings(warns) : T.checks.allOk}
       </div>
       {sorted.map((c) => (
-        <div key={c.id} className={`rounded-lg border p-3 text-xs ${SEV[c.severity].box}`}>
+        <div key={c.id} className={`rounded-lg border p-3 text-xs shadow-[0_1px_2px_rgb(15_23_42/0.04),0_2px_8px_-2px_rgb(15_23_42/0.08)] ${SEV[c.severity].box}`}>
           <div className="flex items-start gap-2">
             <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${SEV[c.severity].dot}`} />
             <div className="flex-1">
@@ -255,7 +262,7 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
   ] : [
     T.production.stepCut(est.parts.filter((p) => p.material === 'DSP').reduce((s, p) => s + p.qty, 0), est.plan.sheetCount),
     T.production.stepEdge(est.edgeM.toFixed(1), banded.join(', ')),
-    ...tpl.getSteps(cfg, { sheets: est.plan.sheetCount, edgeM: est.edgeM, hinges: est.hinges }).map((s) => (s === TILT_STEP ? tilt : s)),
+    ...tpl.getSteps(cfg, { sheets: est.plan.sheetCount, edgeM: est.edgeM, hinges: Math.round(est.hinges / Math.max(1, cfg.quantity)) }).map((s) => (s === TILT_STEP ? tilt : s)),
     T.production.qcCab,
   ]
   return (
@@ -270,9 +277,10 @@ export function ProductionSheet({ cfg, est, checks, onPrint }: { cfg: WardrobeCo
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-white p-3">
         <div>{T.production.size}: <b>{cfg.height}×{cfg.width}×{cfg.depth} {T.u.mm}</b></div>
         <div>{T.production.material}: <b>{tpl.upholstered ? T.production.matUph(FABRICS[cfg.fabric].label) : T.production.matDsp(cfg.thickness, COLORS[cfg.color].label)}</b></div>
-        <div>{T.production.type}: <b>{tpl.label}</b></div>
+        <div>{T.production.type}: <b>{tpl.label}</b> · {T.production.quantity}: <b>{cfg.quantity} {T.u.pc}</b></div>
         <div>{tpl.upholstered ? <>{T.production.estimate}: <b>{T.production.rough}</b></> : <>{T.production.sheets}: <b>{est.plan.sheetCount}</b></>} · {T.production.parts}: <b>{est.parts.reduce((s, p) => s + p.qty, 0)}</b></div>
         <div className="col-span-2">{tpl.summary(cfg)}</div>
+        {cfg.quantity > 1 && <div className="col-span-2 font-medium text-teal-800">{T.production.qtyNote(cfg.quantity)}</div>}
         {cfg.description && <div className="col-span-2 text-slate-500">{T.production.note}: {cfg.description}</div>}
       </div>
       {errs.length > 0 && (
@@ -331,13 +339,14 @@ export function QuoteSheet({ cfg, pricing, profile }: { cfg: WardrobeConfig; pri
           <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{tpl.upholstered ? T.quote.sizeUph : T.quote.size}</td><td className="py-1.5">{cfg.height} × {cfg.width} × {cfg.depth} {T.u.mm}</td></tr>
           <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{T.quote.material}</td><td className="py-1.5">{tpl.upholstered ? T.quote.matUph(FABRICS[cfg.fabric].label) : T.production.matDsp(cfg.thickness, COLORS[cfg.color].label)}</td></tr>
           <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{T.quote.config}</td><td className="py-1.5">{tpl.summary(cfg)}</td></tr>
-          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{T.quote.qty}</td><td className="py-1.5">1</td></tr>
+          <tr className="border-b border-slate-200"><td className="py-1.5 text-slate-500">{T.quote.qty}</td><td className="py-1.5">{cfg.quantity} {T.u.pc}</td></tr>
         </tbody>
       </table>
       <div className="flex items-end justify-between rounded-lg border-2 border-teal-600 p-4">
         <div className="text-sm font-semibold">{T.quote.price}</div>
         <div className="text-right">
           <div className="text-2xl font-bold">{gel(pricing.customer)}</div>
+          {pricing.qty > 1 && <div className="text-xs text-slate-600">{T.quote.unitPrice(gel(pricing.perUnit.customer), pricing.qty)}</div>}
           <div className="text-xs text-slate-500">{profile.vat ? T.quote.inclVat(profile.vatPct) : T.quote.noVat}</div>
         </div>
       </div>
@@ -348,6 +357,7 @@ export function QuoteSheet({ cfg, pricing, profile }: { cfg: WardrobeConfig; pri
         <div className="border-t border-slate-300 pt-1">{T.quote.workshop}</div>
         <div className="border-t border-slate-300 pt-1">{T.quote.customerSign}</div>
       </div>
+      <div className="text-right text-[10px] text-slate-400">{T.quote.madeWith(T.brand)}</div>
     </div>
   )
 }

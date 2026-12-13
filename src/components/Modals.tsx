@@ -2,12 +2,12 @@ import { T } from '../i18n'
 import { useState, type ReactNode } from 'react'
 import type { Prices, SavedOrder } from '../types'
 import { gel } from '../lib/calc'
-import { DEFAULT_PROFILE, hourlyRate, monthlyOverhead, overheadPerOrder, type WorkshopProfile } from '../lib/workshop'
+import { DEFAULT_PROFILE, hourlyRate, monthlyOverhead, overheadPerOrder, OVERRUN_RANGE, type WorkshopProfile } from '../lib/workshop'
 import { TEMPLATES, TYPE_ORDER as TYPES } from '../templates'
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]" onClick={onClose}>
       <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl bg-white p-5 shadow-xl`} onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
@@ -73,7 +73,8 @@ export function WorkshopModal({ profile, onSave, onClose }: { profile: WorkshopP
     ...Object.values(d.prices), ...Object.values(d.laborPerItem), ...Object.values(d.hoursPerItem), ...Object.values(d.overhead),
     d.salary, d.marginPct, d.multiplier, d.vatPct,
   ]
-  const valid = nums.every(okNum) && d.hoursPerMonth > 0 && d.ordersPerMonth >= 1 && d.name.trim() !== ''
+  const overrunOk = d.overrunPct >= OVERRUN_RANGE[0] && d.overrunPct <= OVERRUN_RANGE[1]
+  const valid = nums.every(okNum) && okNum(d.consumablesPct) && okNum(d.consumablesPerItem) && overrunOk && d.hoursPerMonth > 0 && d.ordersPerMonth >= 1 && d.name.trim() !== ''
   const rate = hourlyRate(d)
   const perOrder = overheadPerOrder(d)
   const row = 'flex items-center gap-3 text-sm'
@@ -95,6 +96,28 @@ export function WorkshopModal({ profile, onSave, onClose }: { profile: WorkshopP
                 <span className="w-16 text-[11px] text-slate-400">{unit}</span>
               </label>
             ))}
+          </div>
+        </Section>
+
+        <Section title={T.workshop.extras}>
+          <div className="space-y-2">
+            <div className={row}>
+              <span className="flex-1 text-xs">{T.workshop.consumables}</span>
+              <Toggle value={d.consumablesMode} options={[['pct', '%'], ['item', T.workshop.consItem]]} onChange={(v) => set({ consumablesMode: v })} />
+              {d.consumablesMode === 'pct'
+                ? <><Num step={0.5} value={d.consumablesPct} onChange={(n) => set({ consumablesPct: n })} /><span className="w-24 text-[11px] text-slate-400">{T.workshop.consPct}</span></>
+                : <><Num step={1} value={d.consumablesPerItem} onChange={(n) => set({ consumablesPerItem: n })} /><span className="w-24 text-[11px] text-slate-400">{T.workshop.consItem}</span></>}
+            </div>
+            <label className={row}>
+              <span className="flex-1 text-xs">{T.workshop.overrun}</span>
+              <input
+                type="number" min={OVERRUN_RANGE[0]} max={OVERRUN_RANGE[1]} step={0.5}
+                className={`w-20 rounded-md border px-2 py-1 text-right text-sm tabular-nums outline-none focus:ring-2 focus:ring-teal-500/40 ${overrunOk ? 'border-slate-200' : 'border-red-400 bg-red-50'}`}
+                value={Number.isFinite(d.overrunPct) ? d.overrunPct : ''}
+                onChange={(e) => set({ overrunPct: e.target.value === '' ? NaN : Number(e.target.value) })}
+              />
+              <span className={`w-24 text-[11px] ${overrunOk ? 'text-slate-400' : 'text-red-600'}`}>% · {T.workshop.overrunRange(...OVERRUN_RANGE)}</span>
+            </label>
           </div>
         </Section>
 

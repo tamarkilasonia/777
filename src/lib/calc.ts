@@ -14,6 +14,7 @@ import { packParts, SHEET_AREA_M2, type CutPlan } from './cutting'
 export const EDGE_ALLOWANCE = 1.1
 
 export interface CostLine {
+  key?: string // stable id (dsp, hdf, …) — labels are translated
   label: string
   qty: number
   unit: string
@@ -41,13 +42,15 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 
 export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
   const tpl = getTemplate(c.type)
-  const parts = tpl.getParts(c)
+  // quantity: every unit's parts and hardware go into one estimate (and one nested cutting plan)
+  const q = Math.max(1, Math.round(c.quantity) || 1)
+  const parts = tpl.getParts(c).map((p) => ({ ...p, qty: p.qty * q }))
   const plan = packParts(parts, 'DSP')
   const dspArea = area(parts, 'DSP')
   const hdfArea = area(parts, 'HDF')
   const glassArea = area(parts, 'Glass')
   const edgeM = (parts.reduce((s, p) => s + p.edgePerPiece * p.qty, 0) / 1000) * EDGE_ALLOWANCE
-  const hardware = tpl.getHardware(c).filter((h) => h.qty > 0)
+  const hardware = tpl.getHardware(c).filter((h) => h.qty > 0).map((h) => ({ ...h, qty: Math.round(h.qty * q * 1000) / 1000 }))
   const count = (k: HardwareItem['price']) => hardware.filter((h) => h.price === k).reduce((s, h) => s + h.qty, 0)
   const hinges = count('hinge')
   const handles = count('handle')
@@ -56,8 +59,8 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
 
   const dspBilled = plan.sheetCount * SHEET_AREA_M2
   const lines: CostLine[] = [
-    { label: T.lines.dsp(c.thickness, plan.sheetCount), qty: r2(dspBilled), unit: T.u.m2, price: prices.dsp, total: dspBilled * prices.dsp },
-    { label: T.lines.hdf, qty: r2(hdfArea), unit: T.u.m2, price: prices.hdf, total: hdfArea * prices.hdf },
+    { key: 'dsp', label: T.lines.dsp(c.thickness, plan.sheetCount), qty: r2(dspBilled), unit: T.u.m2, price: prices.dsp, total: dspBilled * prices.dsp },
+    { key: 'hdf', label: T.lines.hdf, qty: r2(hdfArea), unit: T.u.m2, price: prices.hdf, total: hdfArea * prices.hdf },
     { label: T.lines.edge, qty: r2(edgeM), unit: T.u.m, price: prices.edge, total: edgeM * prices.edge },
     { label: T.lines.hinges, qty: hinges, unit: T.u.pc, price: prices.hinge, total: hinges * prices.hinge },
     { label: T.lines.handles, qty: handles, unit: T.u.pc, price: prices.handle, total: handles * prices.handle },

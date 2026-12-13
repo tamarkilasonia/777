@@ -226,12 +226,19 @@ export default function Viewer3D({ cfg, onDetails }: { cfg: FurnitureConfig; onD
     <div className="relative h-full w-full">
       <Canvas shadows dpr={[1, 2]} camera={{ fov: 38, position: [2.5, 2, 3.5], near: 0.05, far: 50 }}>
         <color attach="background" args={['#f8fafc']} />
-        <ambientLight intensity={0.55} />
-        <hemisphereLight args={['#ffffff', '#cbd5e1', 0.9]} />
-        <directionalLight position={[3, 5, 4]} intensity={1.8} castShadow shadow-mapSize={[1024, 1024]} />
-        <directionalLight position={[-3, 2, -2]} intensity={0.3} />
+        <fog attach="fog" args={['#f8fafc', 8, 18]} />
+        <ambientLight intensity={0.4} />
+        <hemisphereLight args={['#ffffff', '#cbd5e1', 0.85]} />
+        <directionalLight position={[3, 5, 4]} intensity={2} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-radius={4}>
+          <orthographicCamera attach="shadow-camera" args={[-4, 4, 4, -4, 0.1, 20]} />
+        </directionalLight>
+        <directionalLight position={[-3, 2, -2]} intensity={0.35} />
         <Furniture cfg={cfg} shapes={shapes} open={open} setOpen={setOpen} />
-        <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={8} blur={2.5} far={3} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
+          <planeGeometry args={[20, 20]} />
+          <shadowMaterial transparent opacity={0.14} />
+        </mesh>
+        <ContactShadows position={[0, 0.001, 0]} opacity={0.6} scale={8} blur={2} far={2.5} resolution={1024} color="#0f172a" />
         <gridHelper args={[10, 40, '#e2e8f0', '#eef2f6']} position={[0, 0, 0]} />
         <OrbitControls makeDefault minDistance={0.8} maxDistance={12} maxPolarAngle={Math.PI / 2 - 0.02} />
         <CameraRig view={view} nonce={nonce} cfg={cfg} />

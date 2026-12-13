@@ -88,7 +88,7 @@ export default function AnalyzePanel({ cfg, onApply }: { cfg: FurnitureConfig; o
     setRes(null)
   }
 
-  const btn = 'flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-50'
+  const btn = 'flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50'
   return (
     <div>
       <div className="grid grid-cols-2 gap-2">

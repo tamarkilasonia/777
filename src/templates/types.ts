@@ -36,7 +36,7 @@ export interface GroupShape { kind: 'group'; id: string; motion: Motion; childre
 export interface CylShape { kind: 'cyl'; cx: number; y: number; cz: number; rx: number; rz: number; h: number; mat: Mat }
 export type Shape = BoxShape | RailShape | GroupShape | CylShape
 
-export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'seats' | 'cushions' | 'doorWidth' | 'baseDia'
+export type NumKey = 'height' | 'width' | 'depth' | 'ceiling' | 'thickness' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'seats' | 'cushions' | 'doorWidth' | 'baseDia' | 'quantity'
 export type FieldKey = 'height' | 'width' | 'depth' | 'ceiling' | 'doors' | 'shelves' | 'drawers' | 'dividers' | 'hanging' | 'back' | 'front' | 'seats' | 'cushions' | 'sofaShape' | 'armrests' | 'fabric' | 'doorWidth' | 'tableShape' | 'tableBase' | 'legMat' | 'apron' | 'baseDia' | 'thickness'
 export type Errors = Partial<Record<keyof FurnitureConfig, string>>
 

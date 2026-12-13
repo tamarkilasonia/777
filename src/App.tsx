@@ -31,6 +31,8 @@ const DEMO: WardrobeConfig = {
 
 const params = new URLSearchParams(location.search) // demo deep links: ?demo=1&type=chest&tab=cutting&open=1
 const urlType = params.get('type') as FurnitureType | null
+/** ?qty=3 deep link: order quantity. */
+const withQty = (c: WardrobeConfig): WardrobeConfig => (Number(params.get('qty')) >= 1 ? { ...c, quantity: Math.round(Number(params.get('qty'))) } : c)
 const URL_OPTS = ['front', 'sofaShape', 'armrests', 'fabric', 'tableShape', 'tableBase', 'legMat'] as const // e.g. ?type=sofa&sofaShape=curved&fabric=green
 
 /** Chevron on the inner edge of a side panel: collapses it. */
@@ -72,7 +74,7 @@ function AiBadge() {
 }
 
 export default function App() {
-  const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () =>
+  const [cfg, setCfg] = usePersisted<WardrobeConfig>('furniai.draft', () => withQty(
     urlType && urlType in TEMPLATES
       ? (() => {
           const base = withType(DEFAULT_CONFIG, urlType)
@@ -80,7 +82,7 @@ export default function App() {
           return sanitize({ ...base, ...(TEMPLATES[urlType].adjust?.(base, opts) ?? opts) })
         })()
       : params.get('demo') ? DEMO : load('furniai.draft', DEFAULT_CONFIG),
-  )
+  ))
   const [profile, setProfile] = usePersisted<WorkshopProfile>(PROFILE_KEY, loadProfile)
   const prices = profile.prices
   const [orders, setOrders] = usePersisted<SavedOrder[]>('furniai.orders', () => loadArray<SavedOrder>('furniai.orders'))
@@ -98,7 +100,7 @@ export default function App() {
   const safe = useMemo(() => sanitize(cfg), [cfg])
   const est = useMemo(() => estimate(safe, prices), [safe, prices])
   const checks = useMemo(() => runChecks(safe, est), [safe, est])
-  const pricing = useMemo(() => computePricing(est.total, safe.type, profile), [est.total, safe.type, profile])
+  const pricing = useMemo(() => computePricing(est, safe.type, profile, safe.quantity), [est, safe.type, profile, safe.quantity])
   const upholstered = !!TEMPLATES[safe.type].upholstered
   const opt = useMemo(() => (upholstered ? null : findOptimization(safe, prices)), [safe, prices, upholstered])
   const invalid = Object.keys(hardErrors(errors)).length > 0
@@ -139,7 +141,7 @@ export default function App() {
       <div className="app-root flex h-full flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-sm font-bold text-white">F</div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-700 text-sm font-bold text-white shadow-md shadow-teal-600/30 ring-1 ring-white/20">{T.brandInitial}</div>
             <div>
               <div className="text-sm font-bold leading-tight">{T.brand}</div>
               <div className="text-[11px] leading-tight text-slate-400">{T.app.tagline}</div>
@@ -169,6 +171,7 @@ export default function App() {
                 <div className="text-[11px] text-slate-400">{T.app.customerPrice}{profile.vat ? T.app.inclVat : ''}</div>
                 <div className="text-lg font-bold leading-tight text-teal-700">{gel(pricing.customer)}</div>
                 <div className="text-[11px] text-slate-500">{T.app.cost(gel(pricing.cost))}</div>
+                {pricing.qty > 1 && <div className="text-[11px] text-slate-500">{T.app.perUnit(pricing.qty, gel(pricing.perUnit.customer), gel(pricing.perUnit.cost))}</div>}
                 <div className="text-[11px] text-slate-500">
                   {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} {T.u.mm} · {upholstered ? T.app.rough : T.app.sheets(est.plan.sheetCount)}
                 </div>

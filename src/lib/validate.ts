@@ -21,15 +21,16 @@ const BASE: Record<NumKey, [number, number]> = {
   cushions: [0, 10],
   doorWidth: [500, 1500],
   baseDia: [300, 900],
+  quantity: [1, 50],
 }
-const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions']
+const INT_KEYS: NumKey[] = ['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions', 'quantity']
 
 export const limitsFor = (c: FurnitureConfig): Record<NumKey, [number, number]> => ({ ...BASE, ...getTemplate(c.type).limits })
 
 export function validate(c: FurnitureConfig): Errors {
   const tpl = getTemplate(c.type)
   const lim = limitsFor(c)
-  const used = new Set<string>([...tpl.fields, ...(tpl.upholstered ? [] : ['thickness'])])
+  const used = new Set<string>([...tpl.fields, 'quantity', ...(tpl.upholstered ? [] : ['thickness'])])
   const e: Errors = {}
   for (const k of Object.keys(lim) as NumKey[]) {
     if (!used.has(k)) continue

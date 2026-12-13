@@ -94,9 +94,12 @@ export default function OrderForm(rawProps: Props) {
 
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{T.form.order}</h2>
-        <Field label={T.form.customer} error={errors.customer} soft>
-          <input className={`${input} border-slate-200`} value={cfg.customer} placeholder={T.form.customerPh} onChange={(e) => onChange({ customer: e.target.value })} />
-        </Field>
+        <div className="grid grid-cols-[1fr_96px] items-start gap-2">
+          <Field label={T.form.customer} error={errors.customer} soft>
+            <input className={`${input} border-slate-200`} value={cfg.customer} placeholder={T.form.customerPh} onChange={(e) => onChange({ customer: e.target.value })} />
+          </Field>
+          <Num {...props} k="quantity" label={T.form.quantity} />
+        </div>
         <Field label={T.form.description}>
           <textarea
             rows={3}

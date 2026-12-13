@@ -1,7 +1,7 @@
 /*
  * Georgian UI strings — ALL user-facing text lives here.
  * To add English later: create en.ts with the same shape (type `Strings`) and switch the export in ./index.ts.
- * Not translated on purpose: the "FurniAI" brand, numbers, AI prompts (sent to the model, never shown).
+ * Not translated on purpose: numbers, numbers, AI prompts (sent to the model, never shown).
  */
 
 type N = number | string
@@ -10,7 +10,8 @@ const yn = (v: boolean) => (v ? 'კი' : 'არა')
 const matAdj = (m: string) => (m === 'metal' ? 'ლითონის' : 'ხის')
 
 export const ka = {
-  brand: 'FurniAI',
+  brand: 'ესკიზი',
+  brandInitial: 'ე',
   yes: 'კი',
   no: 'არა',
   /** Units shown next to numbers. */
@@ -33,7 +34,7 @@ export const ka = {
   mat: { DSP: 'ლდსპ', HDF: 'HDF', Glass: 'მინა', Plywood: 'ფანერა', Foam: 'ღრუბელი' } as Record<string, string>,
 
   app: {
-    title: 'FurniAI — წარმოების წინა ასისტენტი',
+    title: 'ესკიზი — წარმოების წინა ასისტენტი',
     tagline: 'წარმოების წინა ასისტენტი',
     demoOrder: 'დემო შეკვეთა',
     newOrder: 'ახალი',
@@ -54,6 +55,7 @@ export const ka = {
     customerPrice: 'კლიენტის ფასი',
     inclVat: ' დღგ-ს ჩათვლით',
     cost: (g: string) => `თვითღირებულება ${g}`,
+    perUnit: (n: N, price: string, cost: string) => `${n} ც × ${price} · თვითღირ. ${cost}/ც`,
     rough: 'სავარაუდო შეფასება',
     sheets: (n: N) => `${n} ფურცელი`,
     invalid: 'არასწორი მონაცემები — ნაჩვენებია უახლოესი სწორი მნიშვნელობები',
@@ -66,6 +68,7 @@ export const ka = {
     order: 'შეკვეთა',
     customer: 'კლიენტი',
     customerPh: 'კლიენტის სახელი',
+    quantity: 'რაოდენობა',
     description: 'აღწერა (ქართულად ან ინგლისურად)',
     descriptionPh: 'მაგ.: კარადა 2200x1800x600, 3 კარი, 5 თარო, 2 უჯრა, საკიდით, თეთრი',
     dims: 'ზომები',
@@ -193,6 +196,8 @@ export const ka = {
     D: 'მარჟა',
     E: 'დღგ',
     customer: 'კლიენტის ფასი',
+    perUnit: (n: N) => `ერთეულზე (${n} ც-დან)`,
+    unitLine: (cost: string, price: string) => `თვითღირებულება ${cost} · ფასი ${price}`,
     loss: '⚠ კოეფიციენტით მიღებული ფასი სრულ თვითღირებულებაზე დაბალია — შეკვეთა წამგებიანია.',
     deterministic: 'დეტერმინისტული გამოთვლა თქვენი სახელოსნოს პარამეტრებიდან.',
     quote: '🖨 კლიენტის შეთავაზება',
@@ -250,6 +255,8 @@ export const ka = {
     sheets: 'ფურცლები',
     parts: 'ნაწილები',
     note: 'შენიშვნა',
+    quantity: 'რაოდენობა',
+    qtyNote: (n: N) => `${n} ერთეული: საჭრელი სია, ფურნიტურა და ჭრის გეგმა — ყველა ერთეულზე; აწყობის ეტაპები — თითო ერთეულზე.`,
     unresolved: (n: N, msgs: string) => `⚠ ${n} გადაუჭრელი შეცდომა: ${msgs}`,
     cutList: 'საჭრელი სია',
     hardware: 'ფურნიტურა',
@@ -278,6 +285,7 @@ export const ka = {
     config: 'კონფიგურაცია',
     qty: 'რაოდენობა',
     price: 'ფასი',
+    unitPrice: (p: string, n: N) => `ერთეულის ფასი ${p} × ${n} ც`,
     inclVat: (p: N) => `დღგ ${p}%-ის ჩათვლით`,
     noVat: 'დღგ არ ერიცხება (არ არის დღგ-ს გადამხდელი)',
     terms: [
@@ -287,6 +295,7 @@ export const ka = {
     ],
     workshop: 'სახელოსნო',
     customerSign: 'კლიენტი',
+    madeWith: (b: string) => `მომზადებულია: ${b}`,
   },
 
   workshop: {
@@ -318,6 +327,12 @@ export const ka = {
     marginLabel: 'მარჟა სრულ თვითღირებულებაზე',
     multLabel: 'კლიენტის ფასი (დღგ-მდე) = A მასალები × k',
     vatPayer: 'დღგ-ს გადამხდელი',
+    extras: 'სახარჯი მასალები და რეზერვი (A განყოფილებაში)',
+    consumables: 'სახარჯი მასალები (წებო, ხრახნები, შეფუთვა)',
+    consPct: '% მასალებიდან',
+    consItem: '₾ ერთეულზე',
+    overrun: 'მასალის რეზერვი ლდსპ/HDF-ზე (ხელახალი ჭრა, წუნი)',
+    overrunRange: (a: N, b: N) => `დასაშვებია ${a}–${b}%`,
     reset: 'ნაგულისხმევზე დაბრუნება',
     fix: 'გაასწორეთ მონიშნული მნიშვნელობები',
     cancel: 'გაუქმება',
@@ -355,6 +370,8 @@ export const ka = {
     tableLegWood: 'მაგიდის ფეხები (ხის)',
     tableLegMetal: 'მაგიდის ფეხები (ლითონის)',
     pedestal: 'ცენტრალური ფეხი (სვეტი + ძირის დისკი)',
+    overrun: 'მასალის რეზერვი (ხელახალი ჭრა, წუნი) — ლდსპ/HDF',
+    consumables: 'სახარჯი მასალები (წებო, ხრახნები, შეფუთვა)',
   },
 
   validate: {

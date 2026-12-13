@@ -27,6 +27,7 @@ export interface FurnitureConfig {
   type: FurnitureType
   customer: string
   description: string
+  quantity: number // identical units in this order
   height: number // mm
   width: number // mm
   depth: number // mm, carcass depth incl. 3 mm back (doors add in front)
@@ -66,6 +67,7 @@ export const DEFAULT_CONFIG: FurnitureConfig = {
   type: 'wardrobe',
   customer: '',
   description: '',
+  quantity: 1,
   height: 2200,
   width: 1800,
   depth: 600,
