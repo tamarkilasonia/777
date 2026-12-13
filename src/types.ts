@@ -1,11 +1,13 @@
+import { T } from './i18n'
+
 export type ColorKey = 'white' | 'grey' | 'anthracite' | 'oak' | 'walnut'
 
 export const COLORS: Record<ColorKey, { label: string; hex: string }> = {
-  white: { label: 'White', hex: '#f4f3ef' },
-  grey: { label: 'Light grey', hex: '#b9bdc2' },
-  anthracite: { label: 'Anthracite', hex: '#3d4146' },
-  oak: { label: 'Sonoma oak', hex: '#c9a46c' },
-  walnut: { label: 'Walnut', hex: '#6e4b32' },
+  white: { label: T.colors.white, hex: '#f4f3ef' },
+  grey: { label: T.colors.grey, hex: '#b9bdc2' },
+  anthracite: { label: T.colors.anthracite, hex: '#3d4146' },
+  oak: { label: T.colors.oak, hex: '#c9a46c' },
+  walnut: { label: T.colors.walnut, hex: '#6e4b32' },
 }
 
 export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshelf' | 'sofa' | 'table'
@@ -13,12 +15,12 @@ export type FurnitureType = 'wardrobe' | 'chest' | 'kitchen' | 'desk' | 'bookshe
 export type FabricKey = 'grey' | 'beige' | 'green' | 'blue' | 'anthracite' | 'terracotta'
 
 export const FABRICS: Record<FabricKey, { label: string; hex: string }> = {
-  grey: { label: 'Grey', hex: '#9ca3af' },
-  beige: { label: 'Beige', hex: '#d6c4a3' },
-  green: { label: 'Green', hex: '#5f7f62' },
-  blue: { label: 'Blue', hex: '#4f6d9a' },
-  anthracite: { label: 'Anthracite', hex: '#44474d' },
-  terracotta: { label: 'Terracotta', hex: '#b5654a' },
+  grey: { label: T.fabrics.grey, hex: '#9ca3af' },
+  beige: { label: T.fabrics.beige, hex: '#d6c4a3' },
+  green: { label: T.fabrics.green, hex: '#5f7f62' },
+  blue: { label: T.fabrics.blue, hex: '#4f6d9a' },
+  anthracite: { label: T.fabrics.anthracite, hex: '#44474d' },
+  terracotta: { label: T.fabrics.terracotta, hex: '#b5654a' },
 }
 
 export interface FurnitureConfig {

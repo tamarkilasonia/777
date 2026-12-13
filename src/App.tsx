@@ -1,3 +1,4 @@
+import { T } from './i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { SavedOrder, WardrobeConfig } from './types'
@@ -37,7 +38,7 @@ function EdgeToggle({ side, onClick }: { side: 'left' | 'right'; onClick: () => 
   return (
     <button
       onClick={onClick}
-      title="Collapse panel"
+      title={T.app.collapse}
       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 shadow-sm hover:text-teal-700 ${side === 'left' ? 'sticky top-2 z-10 float-right -mb-7 mr-2 mt-2' : 'mb-1'}`}
     >
       {side === 'left' ? '‹' : '›'}
@@ -50,11 +51,11 @@ function CollapsedStrip({ side, onOpen }: { side: 'left' | 'right'; onOpen: () =
   return (
     <button
       onClick={onOpen}
-      title={side === 'left' ? 'Show order form' : 'Show results'}
+      title={side === 'left' ? T.app.showForm : T.app.showResults}
       className={`flex w-7 shrink-0 flex-col items-center gap-2 bg-white pt-3 text-xs text-slate-500 hover:bg-teal-50 hover:text-teal-700 ${side === 'left' ? 'border-r' : 'border-l'} border-slate-200`}
     >
       <span>{side === 'left' ? '›' : '‹'}</span>
-      <span className="[writing-mode:vertical-rl]">{side === 'left' ? 'Order form' : 'Results'}</span>
+      <span className="[writing-mode:vertical-rl]">{side === 'left' ? T.app.formStrip : T.app.resultsStrip}</span>
     </button>
   )
 }
@@ -64,10 +65,10 @@ function AiBadge() {
   useEffect(() => void resolveModel().catch(() => {}), [])
   const base = 'rounded-full px-2 py-0.5 text-[11px] font-medium'
   if (s.state === 'ok')
-    return <span className={`${base} bg-teal-50 text-teal-700 ring-1 ring-teal-200`} title={s.fallback ? 'Configured model unavailable — switched automatically' : 'Gemini connected'}>✦ {s.model}</span>
-  if (s.state === 'checking') return <span className={`${base} bg-slate-100 text-slate-500`}>Connecting AI…</span>
-  if (s.state === 'error') return <span className={`${base} bg-red-50 text-red-700 ring-1 ring-red-200`} title={s.message}>AI error · Demo Mode</span>
-  return <span className={`${base} bg-amber-100 text-amber-800`}>Demo Mode</span>
+    return <span className={`${base} bg-teal-50 text-teal-700 ring-1 ring-teal-200`} title={s.fallback ? T.app.aiFallback : T.app.aiConnected}>✦ {s.model}</span>
+  if (s.state === 'checking') return <span className={`${base} bg-slate-100 text-slate-500`}>{T.app.aiConnecting}</span>
+  if (s.state === 'error') return <span className={`${base} bg-red-50 text-red-700 ring-1 ring-red-200`} title={s.message}>{T.app.aiError}</span>
+  return <span className={`${base} bg-amber-100 text-amber-800`}>{T.app.demoMode}</span>
 }
 
 export default function App() {
@@ -110,7 +111,7 @@ export default function App() {
   const save = () => {
     const o: SavedOrder = { id: crypto.randomUUID(), savedAt: new Date().toISOString(), config: safe, total: Math.round(est.total), cost: Math.round(pricing.cost), customerPrice: Math.round(pricing.customer) }
     setOrders((list) => [o, ...list])
-    flash('Order saved')
+    flash(T.app.saved)
   }
 
   const print = (doc: 'production' | 'quote') => {
@@ -122,14 +123,14 @@ export default function App() {
   const nErr = checks.filter((c) => c.severity === 'error').length
   const nWarn = checks.filter((c) => c.severity === 'warning').length
   const tabs: { id: Tab; label: string; badge?: React.ReactNode }[] = [
-    { id: 'parts', label: 'Parts & Cost' },
+    { id: 'parts', label: T.app.tabs.parts },
     {
       id: 'checks',
-      label: 'Checks',
+      label: T.app.tabs.checks,
       badge: nErr ? <span className="rounded-full bg-red-500 px-1.5 text-[10px] text-white">{nErr}</span> : nWarn ? <span className="rounded-full bg-amber-400 px-1.5 text-[10px] text-white">{nWarn}</span> : <span className="text-emerald-600">✓</span>,
     },
-    { id: 'cutting', label: 'Cutting', badge: opt ? <span className="h-1.5 w-1.5 rounded-full bg-teal-500" /> : undefined },
-    { id: 'production', label: 'Production' },
+    { id: 'cutting', label: T.app.tabs.cutting, badge: opt ? <span className="h-1.5 w-1.5 rounded-full bg-teal-500" /> : undefined },
+    { id: 'production', label: T.app.tabs.production },
   ]
   const hbtn = 'rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100'
 
@@ -140,17 +141,17 @@ export default function App() {
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-sm font-bold text-white">F</div>
             <div>
-              <div className="text-sm font-bold leading-tight">FurniAI</div>
-              <div className="text-[11px] leading-tight text-slate-400">Pre-production assistant</div>
+              <div className="text-sm font-bold leading-tight">{T.brand}</div>
+              <div className="text-[11px] leading-tight text-slate-400">{T.app.tagline}</div>
             </div>
           </div>
           <AiBadge />
           <div className="ml-auto flex items-center gap-1">
-            <button className={hbtn} onClick={() => setCfg(DEMO)}>Demo order</button>
-            <button className={hbtn} onClick={() => setCfg(DEFAULT_CONFIG)}>New</button>
-            <button className={hbtn} onClick={() => setModal('orders')}>Orders ({orders.length})</button>
-            <button className={hbtn} onClick={() => setModal('prices')}>Workshop settings</button>
-            <button className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700" onClick={save}>Save order</button>
+            <button className={hbtn} onClick={() => setCfg(DEMO)}>{T.app.demoOrder}</button>
+            <button className={hbtn} onClick={() => setCfg(DEFAULT_CONFIG)}>{T.app.newOrder}</button>
+            <button className={hbtn} onClick={() => setModal('orders')}>{T.app.orders(orders.length)}</button>
+            <button className={hbtn} onClick={() => setModal('prices')}>{T.app.settings}</button>
+            <button className="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700" onClick={save}>{T.app.saveOrder}</button>
           </div>
         </header>
 
@@ -165,17 +166,17 @@ export default function App() {
             <Viewer3D cfg={safe} onDetails={panels.left && panels.right ? undefined : () => setPanels({ left: true, right: true })} />
             <div className="absolute left-3 top-3 flex flex-col gap-1.5">
               <div className="rounded-lg border border-slate-200 bg-white/90 px-3 py-2 shadow-sm backdrop-blur">
-                <div className="text-[11px] text-slate-400">Customer price{profile.vat ? ' incl. VAT' : ''}</div>
+                <div className="text-[11px] text-slate-400">{T.app.customerPrice}{profile.vat ? T.app.inclVat : ''}</div>
                 <div className="text-lg font-bold leading-tight text-teal-700">{gel(pricing.customer)}</div>
-                <div className="text-[11px] text-slate-500">cost {gel(pricing.cost)}</div>
+                <div className="text-[11px] text-slate-500">{T.app.cost(gel(pricing.cost))}</div>
                 <div className="text-[11px] text-slate-500">
-                  {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} mm · {upholstered ? 'rough estimate' : `${est.plan.sheetCount} sheet${est.plan.sheetCount === 1 ? '' : 's'}`}
+                  {TEMPLATES[safe.type].label} · {safe.height}×{safe.width}×{safe.depth} {T.u.mm} · {upholstered ? T.app.rough : T.app.sheets(est.plan.sheetCount)}
                 </div>
               </div>
-              {invalid && <div className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 ring-1 ring-red-200">Invalid inputs — showing nearest valid values</div>}
+              {invalid && <div className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 ring-1 ring-red-200">{T.app.invalid}</div>}
               {nErr > 0 && (
                 <button onClick={() => setTab('checks')} className="rounded-md bg-red-600 px-2 py-1 text-left text-[11px] font-medium text-white">
-                  ⚠ {nErr} design error{nErr > 1 ? 's' : ''} — see Checks
+                  {T.app.designErrors(nErr)}
                 </button>
               )}
             </div>
@@ -188,7 +189,7 @@ export default function App() {
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-sm font-medium ${tab === t.id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-2.5 py-2 text-[13px] font-medium ${tab === t.id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
                 >
                   {t.label}
                   {t.badge}
@@ -222,7 +223,7 @@ export default function App() {
           <QuoteSheet cfg={safe} pricing={pricing} profile={profile} />
         ) : (
           <>
-            <div className="mb-3 text-sm font-bold text-teal-700">{profile.name} · FurniAI</div>
+            <div className="mb-3 text-sm font-bold text-teal-700">{profile.name} · {T.brand}</div>
             <ProductionSheet cfg={safe} est={est} checks={checks} />
           </>
         )}

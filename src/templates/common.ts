@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { Part } from '../types'
 import { SHEET_W } from '../lib/cutting'
 import type { BoxShape, Check, GroupShape, Mat } from './types'
@@ -29,7 +30,7 @@ export function partList() {
       id: String(list.length + 1),
       name, qty, L: l, W: w, t, material,
       edgePerPiece: edge === 'all' ? 2 * (l + w) : edge === 'front' ? l : 0,
-      edgeNote: edge === 'all' ? 'all 4' : edge === 'front' ? '1 long' : '—',
+      edgeNote: T.common.edge[edge],
     })
   }
   return { list, add }
@@ -38,14 +39,14 @@ export function partList() {
 /** 3 mm HDF back, 2 mm under the carcass on each edge, split if wider than a sheet. */
 export function addBack(add: AddPart, H: number, W: number) {
   const n = Math.ceil((W - 4) / SHEET_W)
-  add(n > 1 ? 'Back panel (split)' : 'Back panel', n, H - 4, (W - 4) / n, BACK_T, 'HDF', 'none')
+  add(n > 1 ? T.common.backSplit : T.common.back, n, H - 4, (W - 4) / n, BACK_T, 'HDF', 'none')
 }
 
 /** Drawer box = 2 sides + back + HDF bottom; the front panel closes the box. */
 export function addDrawerBoxes(add: AddPart, n: number, openingW: number, slideLen: number, boxH: number, t: number) {
-  add('Drawer side', 2 * n, slideLen, boxH, t)
-  add('Drawer back', n, openingW - 2 * SLIDE_CLEAR - 2 * t, boxH, t)
-  add('Drawer bottom', n, openingW - 2 * SLIDE_CLEAR, slideLen, BACK_T, 'HDF', 'none')
+  add(T.common.drawerSide, 2 * n, slideLen, boxH, t)
+  add(T.common.drawerBack, n, openingW - 2 * SLIDE_CLEAR - 2 * t, boxH, t)
+  add(T.common.drawerBottom, n, openingW - 2 * SLIDE_CLEAR, slideLen, BACK_T, 'HDF', 'none')
 }
 
 /* ---------- 3D helpers ---------- */
@@ -83,10 +84,11 @@ export const backBox = (H: number, W: number) => box(2, 2, 0, W - 4, H - 4, BACK
 /** Info row: hinges per door from door height. */
 export function hingeInfo(doorH: number, doors: number): Check {
   const hpd = hingesPerDoor(doorH)
-  return { id: 'hinges', severity: 'info', message: `Door height ${Math.round(doorH)} mm → ${hpd} hinges per door (${hpd * doors} total).` }
+  return { id: 'hinges', severity: 'info', message: T.checks.hingeInfo(Math.round(doorH), hpd, hpd * doors) }
 }
 
 /** Placeholder in getSteps: the shared production sheet inserts the tilt-up step here. */
 export const TILT_STEP = '__tilt__'
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** Georgian nouns stay singular after a number: "3 თარო". */
+export const plural = (n: number, one: string) => `${n} ${one}`

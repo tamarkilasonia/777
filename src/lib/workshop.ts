@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { FurnitureType, Prices } from '../types'
 import { DEFAULT_PRICES } from '../types'
 
@@ -21,7 +22,7 @@ export interface WorkshopProfile {
 
 /** Illustrative defaults — every workshop should set its own. */
 export const DEFAULT_PROFILE: WorkshopProfile = {
-  name: 'My workshop',
+  name: T.workshop.defaultName,
   prices: DEFAULT_PRICES,
   laborMode: 'hourly',
   laborPerItem: { wardrobe: 110, chest: 55, kitchen: 45, desk: 45, bookshelf: 35, sofa: 130, table: 40 },
@@ -93,10 +94,10 @@ export function computePricing(A: number, type: FurnitureType, w: WorkshopProfil
     A: a, B, C, cost, D, net, E,
     customer: r2(net + E),
     notes: {
-      B: w.laborMode === 'hourly' ? `${fmt(hours)} h × ${fmt(rate)} GEL/h` : 'per item',
-      C: `${fmt(monthlyOverhead(w))} GEL / ${fmt(w.ordersPerMonth)} orders`,
-      D: w.pricingMode === 'multiplier' ? `implied · A × ${fmt(w.multiplier)}` : `${fmt(w.marginPct)}% of cost`,
-      E: w.vat ? `${fmt(w.vatPct)}%` : 'not a VAT payer',
+      B: w.laborMode === 'hourly' ? T.breakdown.notes.hourly(fmt(hours), fmt(rate)) : T.breakdown.notes.perItem,
+      C: T.breakdown.notes.overhead(fmt(monthlyOverhead(w)), fmt(w.ordersPerMonth)),
+      D: w.pricingMode === 'multiplier' ? T.breakdown.notes.multiplier(fmt(w.multiplier)) : T.breakdown.notes.margin(fmt(w.marginPct)),
+      E: w.vat ? T.breakdown.notes.vat(fmt(w.vatPct)) : T.breakdown.notes.noVat,
     },
   }
 }

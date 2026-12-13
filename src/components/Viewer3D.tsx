@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Edges, OrbitControls, RoundedBox } from '@react-three/drei'
@@ -236,26 +237,26 @@ export default function Viewer3D({ cfg, onDetails }: { cfg: FurnitureConfig; onD
         <CameraRig view={view} nonce={nonce} cfg={cfg} />
       </Canvas>
       <div className="absolute bottom-3 right-3 flex gap-1 rounded-lg border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur">
-        <button className={btn(view === 'front')} onClick={() => go('front')}>Front</button>
-        <button className={btn(view === 'side')} onClick={() => go('side')}>Side</button>
-        <button className={btn(view === '3d')} onClick={() => go('3d')}>3D</button>
-        <button className={btn(false)} onClick={() => go('3d')}>Reset</button>
+        <button className={btn(view === 'front')} onClick={() => go('front')}>{T.viewer.front}</button>
+        <button className={btn(view === 'side')} onClick={() => go('side')}>{T.viewer.side}</button>
+        <button className={btn(view === '3d')} onClick={() => go('3d')}>{T.viewer.view3d}</button>
+        <button className={btn(false)} onClick={() => go('3d')}>{T.viewer.reset}</button>
         {movers > 0 && (
           <>
             <span className="mx-0.5 w-px bg-slate-200" />
-            <button className={btn(false)} onClick={() => setOpen(allOpen(shapes))}>Open all</button>
-            <button className={btn(false)} onClick={() => setOpen({})}>Close all</button>
+            <button className={btn(false)} onClick={() => setOpen(allOpen(shapes))}>{T.viewer.openAll}</button>
+            <button className={btn(false)} onClick={() => setOpen({})}>{T.viewer.closeAll}</button>
           </>
         )}
         {onDetails && (
           <>
             <span className="mx-0.5 w-px bg-slate-200" />
-            <button className={btn(true)} onClick={onDetails}>Details</button>
+            <button className={btn(true)} onClick={onDetails}>{T.viewer.details}</button>
           </>
         )}
       </div>
-      <div className="pointer-events-none absolute right-3 top-3 rounded-md bg-white/80 px-2 py-1 text-[11px] text-slate-500">
-        {movers > 0 ? 'Click doors, drawers & glass to open · ' : ''}Drag to orbit · scroll to zoom
+      <div className="pointer-events-none absolute right-3 top-3 max-w-[40%] rounded-md bg-white/80 px-2 py-1 text-right text-[11px] text-slate-500">
+        {movers > 0 ? T.viewer.hintOpen : ''}{T.viewer.hint}
       </div>
     </div>
   )

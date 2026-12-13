@@ -1,7 +1,8 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import { FABRICS } from '../types'
 import type { BoxShape, Check, Mat, Shape, Template } from './types'
-import { box, partList, plural } from './common'
+import { box, partList } from './common'
 
 /*
  * Sofa (დივანი) — upholstered VISUAL CONCEPT with a ROUGH estimate (illustrative prices).
@@ -53,15 +54,15 @@ function rawParts(c: FurnitureConfig) {
   const L = layout(c)
   const { list, add } = partList()
   const armPanelH = ARM_H - LEG_H
-  add('Frame: seat deck', 1, L.seatLen, L.D - BACK_D, PLY_T, 'Plywood', 'none')
-  add('Frame: front & back rails', 2, L.seatLen, BASE_H, PLY_T, 'Plywood', 'none')
-  add('Frame: base cross rails', c.seats + 1, L.D - 2 * PLY_T, BASE_H, PLY_T, 'Plywood', 'none')
-  add('Frame: back panel', 1, L.seatLen, L.H - LEG_H, PLY_T, 'Plywood', 'none')
-  add('Frame: arm panels', 4, L.D, armPanelH, PLY_T, 'Plywood', 'none')
-  add('Seat foam', c.seats, L.seatLen / c.seats, L.D - BACK_D, SEAT_FOAM, 'Foam', 'none')
-  add('Back cushion foam', c.cushions, L.seatLen / Math.max(1, c.cushions), L.backCushH, BACK_CUSHION_D, 'Foam', 'none')
-  add('Arm padding foam', 2, L.D, armPanelH, 40, 'Foam', 'none')
-  add('Back padding foam', 1, L.seatLen, L.H - LEG_H, 30, 'Foam', 'none')
+  add(T.sofa.parts.deck, 1, L.seatLen, L.D - BACK_D, PLY_T, 'Plywood', 'none')
+  add(T.sofa.parts.rails, 2, L.seatLen, BASE_H, PLY_T, 'Plywood', 'none')
+  add(T.sofa.parts.cross, c.seats + 1, L.D - 2 * PLY_T, BASE_H, PLY_T, 'Plywood', 'none')
+  add(T.sofa.parts.back, 1, L.seatLen, L.H - LEG_H, PLY_T, 'Plywood', 'none')
+  add(T.sofa.parts.arms, 4, L.D, armPanelH, PLY_T, 'Plywood', 'none')
+  add(T.sofa.parts.seatFoam, c.seats, L.seatLen / c.seats, L.D - BACK_D, SEAT_FOAM, 'Foam', 'none')
+  add(T.sofa.parts.backFoam, c.cushions, L.seatLen / Math.max(1, c.cushions), L.backCushH, BACK_CUSHION_D, 'Foam', 'none')
+  add(T.sofa.parts.armFoam, 2, L.D, armPanelH, 40, 'Foam', 'none')
+  add(T.sofa.parts.backPadFoam, 1, L.seatLen, L.H - LEG_H, 30, 'Foam', 'none')
   return { L, list }
 }
 
@@ -80,13 +81,13 @@ function materials(c: FurnitureConfig) {
 
 export const sofa: Template = {
   id: 'sofa',
-  label: 'Sofa',
-  labelKa: 'დივანი',
+  label: T.types.sofa,
+  labelKa: T.types.sofa,
   keywords: /sofa|couch|settee|დივან/,
   upholstered: true,
   defaults: { height: 850, width: 2100, depth: 950, seats: 3, cushions: 3, sofaShape: 'straight', armrests: 'rounded', fabric: 'grey', doorWidth: 800 },
   fields: ['height', 'width', 'depth', 'seats', 'cushions', 'sofaShape', 'armrests', 'fabric', 'doorWidth'],
-  fieldLabels: { width: 'Length', cushions: 'Back cushions' },
+  fieldLabels: { width: T.sofa.lengthLabel, cushions: T.sofa.cushionsLabel },
   limits: { height: [600, 1100], width: [1200, 3600], depth: [700, 1200], seats: [2, 4], cushions: [0, 8], doorWidth: [500, 1500] },
 
   getParts: (c) => rawParts(c).list,
@@ -143,49 +144,49 @@ export const sofa: Template = {
       const noLegs = Math.min(c.depth, c.height - LEG_H)
       out.push({
         id: 'doorway', severity: 'warning',
-        message: `Depth ${c.depth} and height ${c.height} mm are both > door width ${c.doorWidth} mm — may not fit through the doorway.`,
+        message: T.sofa.doorway(c.depth, c.height, c.doorWidth),
         suggestion: noLegs <= c.doorWidth
-          ? `Deliver with legs removed (${noLegs} mm on its side), or reduce depth/height.`
-          : 'Use a detachable back / arms or a modular frame; measure the route (door, corridor, lift).',
+          ? T.sofa.doorwaySugLegs(noLegs)
+          : T.sofa.doorwaySug,
       })
-    } else out.push({ id: 'doorway', severity: 'ok', message: `Fits through a ${c.doorWidth} mm door on its side (${smallest} mm).` })
+    } else out.push({ id: 'doorway', severity: 'ok', message: T.sofa.doorwayOk(c.doorWidth, smallest) })
     const seatW = L.seatLen / c.seats
     if (seatW < MIN_SEAT_W)
       out.push({
         id: 'seatw', severity: 'warning',
-        message: `Seat width ${Math.round(seatW)} mm < ${MIN_SEAT_W} mm — cramped seats.`,
-        suggestion: c.seats > 2 ? `Use ${c.seats - 1} seats or a longer sofa.` : 'Make the sofa longer.',
-        fix: c.seats > 2 ? { label: `${c.seats - 1} seats`, patch: { seats: c.seats - 1, cushions: c.seats - 1 } } : undefined,
+        message: T.sofa.seatW(Math.round(seatW), MIN_SEAT_W),
+        suggestion: c.seats > 2 ? T.sofa.seatWSug(c.seats - 1) : T.sofa.seatWSugLonger,
+        fix: c.seats > 2 ? { label: T.sofa.seatFix(c.seats - 1), patch: { seats: c.seats - 1, cushions: c.seats - 1 } } : undefined,
       })
-    if (L.curved) out.push({ id: 'curved', severity: 'info', message: 'Curved frame from kerfed / laminated plywood segments — estimate is rough (+10% fabric).' })
-    out.push({ id: 'concept', severity: 'info', message: 'Upholstered visual concept — rough material estimate with illustrative prices.' })
+    if (L.curved) out.push({ id: 'curved', severity: 'info', message: T.sofa.curved })
+    out.push({ id: 'concept', severity: 'info', message: T.sofa.concept })
     return out
   },
 
   getHardware(c) {
     const m = materials(c)
     return [
-      { name: `Plywood ${PLY_T} mm (frame)`, qty: m.ply, unit: 'm²', price: 'plywood' },
-      { name: 'Foam (seat, back, arms)', qty: m.foam, unit: 'm³', price: 'foam' },
-      { name: `Fabric — ${FABRICS[c.fabric].label} (+15% waste)`, qty: m.fabric, unit: 'm²', price: 'fabric' },
-      { name: `Legs ${LEG_H} mm`, qty: m.L.legs, unit: 'pc', price: 'leg' },
-      { name: 'Zig-zag seat springs', qty: c.seats * 4, unit: 'pc' },
-      { name: 'Dacron wrap', qty: Math.round(m.fabric * 0.6 * 10) / 10, unit: 'm²' },
-      { name: 'Upholstery staples & glue', qty: 1, unit: 'set' },
+      { name: T.sofa.plywood(PLY_T), qty: m.ply, unit: T.u.m2, price: 'plywood' },
+      { name: T.sofa.foam, qty: m.foam, unit: T.u.m3, price: 'foam' },
+      { name: T.sofa.fabric(FABRICS[c.fabric].label), qty: m.fabric, unit: T.u.m2, price: 'fabric' },
+      { name: T.sofa.legs(LEG_H), qty: m.L.legs, unit: T.u.pc, price: 'leg' },
+      { name: T.sofa.springs, qty: c.seats * 4, unit: T.u.pc },
+      { name: T.sofa.dacron, qty: Math.round(m.fabric * 0.6 * 10) / 10, unit: T.u.m2 },
+      { name: T.sofa.staples, qty: 1, unit: T.u.set },
     ]
   },
 
   getSteps(c) {
     const m = materials(c)
     return [
-      `Frame: cut ${m.ply} m² of ${PLY_T} mm plywood (deck, rails, back, arm panels)${m.L.curved ? '; kerf or laminate the curved rails' : ''}; glue + screw base, back and arms.`,
-      `Fit ${c.seats * 4} zig-zag springs across the seat deck.`,
-      `Foam (${m.foam} m³): glue back and arm padding; cut ${plural(c.seats, 'seat cushion')} and ${plural(c.cushions, 'back cushion')}; wrap in dacron.`,
-      `Upholstery: cut ≈ ${m.fabric} m² of ${FABRICS[c.fabric].label.toLowerCase()} fabric, staple to the frame, sew cushion covers.`,
-      `Legs: screw on ${m.L.legs} legs (removable for delivery through a ${c.doorWidth} mm door).`,
+      T.sofa.frame(m.ply, PLY_T, m.L.curved),
+      T.sofa.springsStep(c.seats * 4),
+      T.sofa.foamStep(m.foam, c.seats, c.cushions),
+      T.sofa.uph(m.fabric, FABRICS[c.fabric].label),
+      T.sofa.legsStep(m.L.legs, c.doorWidth),
     ]
   },
 
   summary: (c) =>
-    `${c.sofaShape === 'curved' ? 'Curved' : 'Straight'} · ${c.seats} seats · ${c.cushions} back cushions · ${c.armrests} arms · ${FABRICS[c.fabric].label} fabric · door ${c.doorWidth} mm`,
+    T.sofa.summary(c.sofaShape === 'curved', c.seats, c.cushions, c.armrests, FABRICS[c.fabric].label, c.doorWidth),
 }

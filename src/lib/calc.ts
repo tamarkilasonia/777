@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { FurnitureConfig, Part, Prices } from '../types'
 import { getTemplate } from '../templates'
 import type { HardwareItem } from '../templates/types'
@@ -55,26 +56,26 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
 
   const dspBilled = plan.sheetCount * SHEET_AREA_M2
   const lines: CostLine[] = [
-    { label: `DSP ${c.thickness} mm — ${plan.sheetCount} sheet(s)`, qty: r2(dspBilled), unit: 'm²', price: prices.dsp, total: dspBilled * prices.dsp },
-    { label: 'HDF 3 mm (backs, drawer bottoms)', qty: r2(hdfArea), unit: 'm²', price: prices.hdf, total: hdfArea * prices.hdf },
-    { label: 'Edge banding (+10%)', qty: r2(edgeM), unit: 'm', price: prices.edge, total: edgeM * prices.edge },
-    { label: 'Hinges', qty: hinges, unit: 'pc', price: prices.hinge, total: hinges * prices.hinge },
-    { label: 'Handles', qty: handles, unit: 'pc', price: prices.handle, total: handles * prices.handle },
-    { label: 'Drawer slides', qty: slides, unit: 'pair', price: prices.slide, total: slides * prices.slide },
-    { label: 'Glass 4 mm (illustrative)', qty: r2(glassArea), unit: 'm²', price: prices.glass, total: glassArea * prices.glass },
-    { label: 'Aluminium track (illustrative)', qty: r2(trackM), unit: 'm', price: prices.track, total: trackM * prices.track },
+    { label: T.lines.dsp(c.thickness, plan.sheetCount), qty: r2(dspBilled), unit: T.u.m2, price: prices.dsp, total: dspBilled * prices.dsp },
+    { label: T.lines.hdf, qty: r2(hdfArea), unit: T.u.m2, price: prices.hdf, total: hdfArea * prices.hdf },
+    { label: T.lines.edge, qty: r2(edgeM), unit: T.u.m, price: prices.edge, total: edgeM * prices.edge },
+    { label: T.lines.hinges, qty: hinges, unit: T.u.pc, price: prices.hinge, total: hinges * prices.hinge },
+    { label: T.lines.handles, qty: handles, unit: T.u.pc, price: prices.handle, total: handles * prices.handle },
+    { label: T.lines.slides, qty: slides, unit: T.u.pair, price: prices.slide, total: slides * prices.slide },
+    { label: T.lines.glass, qty: r2(glassArea), unit: T.u.m2, price: prices.glass, total: glassArea * prices.glass },
+    { label: T.lines.track, qty: r2(trackM), unit: T.u.m, price: prices.track, total: trackM * prices.track },
     // upholstered (rough, illustrative)
     ...(['plywood', 'foam', 'fabric', 'leg'] as const).map((k) => {
       const item = hardware.find((h) => h.price === k)
       const qty = count(k)
-      const label = { plywood: 'Plywood frame (rough)', foam: 'Foam (rough)', fabric: 'Fabric +15% waste (rough)', leg: 'Legs' }[k]
+      const label = T.lines[k]
       return { label, qty: k === 'foam' ? Math.round(qty * 1000) / 1000 : r2(qty), unit: item?.unit ?? '', price: prices[k], total: qty * prices[k] }
     }),
     // dining table base (bought parts)
     ...(['tableLegWood', 'tableLegMetal', 'pedestal'] as const).map((k) => {
       const qty = count(k)
-      const label = { tableLegWood: 'Table legs (wood)', tableLegMetal: 'Table legs (metal)', pedestal: 'Pedestal (column + base disc)' }[k]
-      return { label, qty, unit: 'pc', price: prices[k], total: qty * prices[k] }
+      const label = T.lines[k]
+      return { label, qty, unit: T.u.pc, price: prices[k], total: qty * prices[k] }
     }),
   ].filter((l) => l.qty > 0)
   const total = lines.reduce((s, l) => s + l.total, 0)
@@ -82,4 +83,4 @@ export function estimate(c: FurnitureConfig, prices: Prices): Estimate {
   return { parts, plan, dspArea, hdfArea, glassArea, edgeM, hinges, handles, slides, hardware, lines, total }
 }
 
-export const gel = (v: number) => `${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} GEL`
+export const gel = (v: number) => T.money(v.toLocaleString('en-US', { maximumFractionDigits: 0 }))

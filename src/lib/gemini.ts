@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import { useSyncExternalStore } from 'react'
 import { GEMINI_API_KEY, GEMINI_MODEL } from './config'
 
@@ -40,7 +41,7 @@ async function req<T>(path: string, body?: unknown): Promise<T> {
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new GeminiError('network error')
+    throw new GeminiError(T.ai.network)
   }
   if (!res.ok) {
     let msg = `HTTP ${res.status}`
@@ -72,7 +73,7 @@ export function chooseFlash(models: ModelInfo[]): string | null {
 async function pickFlashModel(): Promise<string> {
   const j = await req<{ models?: ModelInfo[] }>('models?pageSize=1000')
   const m = chooseFlash(j.models ?? [])
-  if (!m) throw new GeminiError('no flash model available for this key')
+  if (!m) throw new GeminiError(T.ai.noFlash)
   return m
 }
 
@@ -80,7 +81,7 @@ let resolving: Promise<string> | null = null
 
 /** Resolve (once) which model to use; updates the badge status. */
 export function resolveModel(force = false): Promise<string> {
-  if (!GEMINI_API_KEY) return Promise.reject(new GeminiError('no API key'))
+  if (!GEMINI_API_KEY) return Promise.reject(new GeminiError(T.ai.noKeyErr))
   if (force) resolving = null
   resolving ??= (async () => {
     try {
@@ -125,10 +126,10 @@ export async function generateJSON(parts: GeminiPart[]): Promise<{ json: unknown
     data = await call(model)
   }
   const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-  if (!raw) throw new GeminiError('empty response')
+  if (!raw) throw new GeminiError(T.ai.empty)
   try {
     return { json: JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')), model }
   } catch {
-    throw new GeminiError('response was not valid JSON')
+    throw new GeminiError(T.ai.badJson)
   }
 }

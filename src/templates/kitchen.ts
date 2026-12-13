@@ -1,8 +1,9 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
 import {
   BACK_T, DOOR_GAP, SHELF_SETBACK, addBack, addDrawerBoxes, backBox, box, doorGroup, drawerGroup, drawerSides3D, handleH, handleV, hingeInfo,
-  hingesPerDoor, partList, plural, slideLenFor,
+  hingesPerDoor, partList, slideLenFor,
 } from './common'
 
 /*
@@ -32,24 +33,24 @@ function layout(c: FurnitureConfig) {
 
 export const kitchen: Template = {
   id: 'kitchen',
-  label: 'Kitchen base',
-  labelKa: 'სამზარეულოს კარადა',
+  label: T.types.kitchen,
+  labelKa: T.types.kitchen,
   keywords: /kitchen|base cabinet|base unit|სამზარეულო/,
   defaults: { height: 720, width: 600, depth: 560, doors: 1, shelves: 1, drawers: 1, hanging: false, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'doors', 'shelves', 'drawers'],
-  fieldLabels: { drawers: 'Drawer (0/1)' },
+  fieldLabels: { drawers: T.kitchen.drawerLabel },
   limits: { height: [600, 900], width: [300, 1200], depth: [300, 650], doors: [1, 2], shelves: [0, 3], drawers: [0, 1] },
 
   getParts(c) {
     const L = layout(c)
     const { list, add } = partList()
-    add('Side panel', 2, L.H, L.carcD, L.t)
-    add('Bottom', 1, L.innerW, L.carcD, L.t)
-    add('Top rail', 2, L.innerW, RAIL_W, L.t)
-    add('Shelf', c.shelves, L.innerW - 2, L.carcD - SHELF_SETBACK, L.t)
-    add('Door', c.doors, L.doorH, L.doorW, L.t, 'DSP', 'all')
+    add(T.common.side, 2, L.H, L.carcD, L.t)
+    add(T.common.bottom, 1, L.innerW, L.carcD, L.t)
+    add(T.kitchen.topRail, 2, L.innerW, RAIL_W, L.t)
+    add(T.common.shelf, c.shelves, L.innerW - 2, L.carcD - SHELF_SETBACK, L.t)
+    add(T.common.door, c.doors, L.doorH, L.doorW, L.t, 'DSP', 'all')
     if (L.hasDrawer) {
-      add('Drawer front', 1, L.W - 2, DRAWER_FRONT, L.t, 'DSP', 'all')
+      add(T.common.drawerFront, 1, L.W - 2, DRAWER_FRONT, L.t, 'DSP', 'all')
       addDrawerBoxes(add, 1, L.innerW, L.slideLen, DRAWER_BOX, L.t)
     }
     addBack(add, L.H, L.W)
@@ -92,11 +93,11 @@ export const kitchen: Template = {
     if (c.doors === 1 && L.doorW > MAX_SINGLE_DOOR)
       out.push({
         id: 'doorw', severity: 'warning',
-        message: `Single door ${Math.round(L.doorW)} mm wide > ${MAX_SINGLE_DOOR} mm — heavy, sags on hinges and blocks the aisle when open.`,
-        suggestion: `Use 2 doors (≈ ${Math.round((c.width - 4) / 2)} mm each).`,
-        fix: { label: 'Use 2 doors', patch: { doors: 2 } },
+        message: T.kitchen.door(Math.round(L.doorW), MAX_SINGLE_DOOR),
+        suggestion: T.kitchen.doorSug(Math.round((c.width - 4) / 2)),
+        fix: { label: T.common.useDoors(2), patch: { doors: 2 } },
       })
-    else out.push({ id: 'doorw', severity: 'ok', message: `Door width ${Math.round(L.doorW)} mm OK.` })
+    else out.push({ id: 'doorw', severity: 'ok', message: T.kitchen.doorOk(Math.round(L.doorW)) })
     return out
   },
 
@@ -104,28 +105,28 @@ export const kitchen: Template = {
     const L = layout(c)
     const hpd = hingesPerDoor(L.doorH)
     return [
-      { name: `Hinge, 110° clip-on (${hpd} per door)`, qty: c.doors * hpd, unit: 'pc', price: 'hinge' },
-      { name: 'Handle', qty: c.doors + c.drawers, unit: 'pc', price: 'handle' },
-      { name: `Drawer slides ${L.slideLen} mm`, qty: c.drawers, unit: 'pair', price: 'slide' },
-      { name: `Adjustable legs ${LEG} mm`, qty: 4, unit: 'pc' },
-      { name: 'Shelf supports', qty: c.shelves * 4, unit: 'pc' },
-      { name: 'Confirmat screws 7×50', qty: 8 + c.drawers * 4, unit: 'pc' },
-      { name: 'Back panel nails', qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: 'pc' },
+      { name: T.common.hinge(hpd), qty: c.doors * hpd, unit: T.u.pc, price: 'hinge' },
+      { name: T.common.handle, qty: c.doors + c.drawers, unit: T.u.pc, price: 'handle' },
+      { name: T.common.slides(L.slideLen), qty: c.drawers, unit: T.u.pair, price: 'slide' },
+      { name: T.kitchen.legs(LEG), qty: 4, unit: T.u.pc },
+      { name: T.common.shelfSupports, qty: c.shelves * 4, unit: T.u.pc },
+      { name: T.common.confirmat, qty: 8 + c.drawers * 4, unit: T.u.pc },
+      { name: T.common.nails, qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: T.u.pc },
     ]
   },
 
   getSteps(c) {
     const L = layout(c)
     return [
-      `Drill: hinge cups (${hingesPerDoor(L.doorH)} per door), hinge plates on sides${c.shelves ? ', shelf-pin holes' : ''}${L.hasDrawer ? `, slide holes (${L.slideLen} mm) at the top` : ''}.`,
-      'Assemble carcass: sides + bottom + front and back top rails with confirmat screws.',
-      'Check diagonals (±2 mm), nail the 3 mm HDF back, screw on 4 adjustable legs.',
-      ...(L.hasDrawer ? ['Mount slides, assemble the drawer box, fit the front and handle.'] : []),
-      ...(c.shelves ? [`Insert ${plural(c.shelves, 'shelf', 'shelves')} on pins.`] : []),
-      `Hang ${plural(c.doors, 'door')}, adjust 2 mm gaps, mount handles.`,
-      'Countertop not included — fitted on site after levelling the legs.',
+      T.kitchen.drill(hingesPerDoor(L.doorH), c.shelves > 0, L.hasDrawer, L.slideLen),
+      T.kitchen.assemble,
+      T.kitchen.back,
+      ...(L.hasDrawer ? [T.kitchen.drawer] : []),
+      ...(c.shelves ? [T.kitchen.shelves(c.shelves)] : []),
+      T.kitchen.doors(c.doors),
+      T.kitchen.countertop,
     ]
   },
 
-  summary: (c) => `Doors: ${c.doors} · Shelves: ${c.shelves} · Drawer: ${c.drawers ? 'yes' : 'no'} · Height ${c.height} + ${LEG} mm legs, without countertop`,
+  summary: (c) => T.kitchen.summary(c.doors, c.shelves, c.drawers > 0, c.height, LEG),
 }

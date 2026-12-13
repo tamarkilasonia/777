@@ -1,3 +1,4 @@
+import { T as Tx } from '../i18n'
 import type { FurnitureConfig, TableShape } from '../types'
 import type { Check, CylShape, HardwareItem, Mat, Shape, Template } from './types'
 import { box, partList } from './common'
@@ -66,7 +67,7 @@ function layout(c: FurnitureConfig) {
   return { shape, L, W, t, pedestal, leg, legH, X, Z, span, apron, P, capacity }
 }
 
-const SHAPE_LABEL: Record<TableShape, string> = { rect: 'Rectangular', square: 'Square', round: 'Round', oval: 'Oval' }
+const SHAPE_LABEL: Record<TableShape, string> = Tx.table.shapes
 const PRESETS: Record<TableShape, { width: number; depth: number }> = {
   rect: { width: 1600, depth: 900 },
   square: { width: 900, depth: 900 },
@@ -78,20 +79,20 @@ const cyl = (cx: number, y: number, cz: number, rx: number, rz: number, h: numbe
 
 export const table: Template = {
   id: 'table',
-  label: 'Dining table',
-  labelKa: 'სასადილო მაგიდა',
+  label: Tx.types.table,
+  labelKa: Tx.types.table,
   keywords: /dining|\btable\b|მაგიდ|სასადილო/,
   defaults: { height: 750, width: 1600, depth: 900, thickness: 18, tableShape: 'rect', tableBase: 'legs', legMat: 'wood', apron: true, seats: 6, baseDia: 600, doors: 0, shelves: 0, drawers: 0, hanging: false, back: false, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'tableShape', 'tableBase', 'legMat', 'apron', 'baseDia', 'seats'],
   fieldLabels: (c) => ({
-    width: c.tableShape === 'round' ? 'Diameter' : c.tableShape === 'square' ? 'Side' : 'Length',
-    depth: 'Width',
-    thickness: 'Top thickness',
-    seats: 'Seats',
+    width: c.tableShape === 'round' ? Tx.table.labels.diameter : c.tableShape === 'square' ? Tx.table.labels.side : Tx.table.labels.length,
+    depth: Tx.table.labels.width,
+    thickness: Tx.table.labels.thickness,
+    seats: Tx.table.labels.seats,
   }),
   hideDepth: (c) => square(c.tableShape),
   thicknesses: [18, 25],
-  optionsTitle: 'Table options',
+  optionsTitle: Tx.table.optionsTitle,
   limits: { height: [650, 800], width: [600, 2800], depth: [600, 2000], seats: [2, 16], baseDia: [300, 900] },
 
   sanitize(c) {
@@ -120,13 +121,13 @@ export const table: Template = {
   getParts(c) {
     const T = layout(c)
     const { list, add } = partList()
-    add(!curved(T.shape) ? 'Table top' : `Table top blank — cut to shape (CNC / jigsaw)`, 1, T.L, T.W, T.t, 'DSP', 'none')
+    add(!curved(T.shape) ? Tx.table.top : Tx.table.blank, 1, T.L, T.W, T.t, 'DSP', 'none')
     const top = list[list.length - 1]
     top.edgePerPiece = Math.round(T.P)
-    top.edgeNote = curved(T.shape) ? 'perimeter · flexible edge band' : 'all 4'
+    top.edgeNote = curved(T.shape) ? Tx.table.edgeCurved : Tx.common.edge.all
     if (T.apron) {
-      add('Apron rail (long)', 2, 2 * T.X - T.leg, APRON_H, T.t)
-      add('Apron rail (short)', 2, 2 * T.Z - T.leg, APRON_H, T.t)
+      add(Tx.table.apronLong, 2, 2 * T.X - T.leg, APRON_H, T.t)
+      add(Tx.table.apronShort, 2, 2 * T.Z - T.leg, APRON_H, T.t)
     }
     return list
   },
@@ -162,24 +163,24 @@ export const table: Template = {
     if (c.seats > T.capacity) {
       const m = minSize(T.shape, c.seats, T.W)
       const fits = m.width <= 2800 && m.depth <= 2000
-      const size = T.shape === 'round' ? `Ø${m.width} mm` : T.shape === 'square' ? `${m.width}×${m.width} mm` : `${m.width}×${m.depth} mm`
+      const size = T.shape === 'round' ? `Ø${m.width} ${Tx.u.mm}` : T.shape === 'square' ? `${m.width}×${m.width} ${Tx.u.mm}` : `${m.width}×${m.depth} ${Tx.u.mm}`
       out.push({
         id: 'seats', severity: 'warning',
-        message: `${c.seats} seats need ${c.seats * SEAT_W} mm of perimeter (${SEAT_W} mm per seat); this top has ${Math.round(T.P)} mm → max ${T.capacity} seats.`,
-        suggestion: fits ? `Minimum size for ${c.seats} seats: ${size}, or reduce to ${T.capacity} seats.` : `Reduce to ${T.capacity} seats — the required size exceeds a DSP sheet.`,
-        fix: fits ? { label: `Use ${size}`, patch: m } : { label: `Use ${T.capacity} seats`, patch: { seats: T.capacity } },
+        message: Tx.table.seats(c.seats, c.seats * SEAT_W, SEAT_W, Math.round(T.P), T.capacity),
+        suggestion: fits ? Tx.table.seatsSug(c.seats, size, T.capacity) : Tx.table.seatsSugBig(T.capacity),
+        fix: fits ? { label: size, patch: m } : { label: Tx.table.useSeats(T.capacity), patch: { seats: T.capacity } },
       })
-    } else out.push({ id: 'seats', severity: 'ok', message: `Seats ${c.seats} ≤ capacity ${T.capacity} (perimeter ${Math.round(T.P)} mm / ${SEAT_W} mm).` })
+    } else out.push({ id: 'seats', severity: 'ok', message: Tx.table.seatsOk(c.seats, T.capacity, Math.round(T.P), SEAT_W) })
     // leg span
     if (!T.pedestal) {
       if (T.span > MAX_SPAN && !T.apron)
         out.push({
           id: 'span', severity: 'warning',
-          message: `Leg span ${Math.round(T.span)} mm > ${MAX_SPAN} mm without an apron — the ${c.thickness} mm top will sag.`,
-          suggestion: 'Add an apron (frame under the top) or a middle pair of legs.',
-          fix: { label: 'Add apron', patch: { apron: true } },
+          message: Tx.table.span(Math.round(T.span), MAX_SPAN, c.thickness),
+          suggestion: Tx.table.spanSug,
+          fix: { label: Tx.table.addApron, patch: { apron: true } },
         })
-      else out.push({ id: 'span', severity: 'ok', message: `Leg span ${Math.round(T.span)} mm${T.apron ? ' — apron supports the top' : ` ≤ ${MAX_SPAN} mm`}.` })
+      else out.push({ id: 'span', severity: 'ok', message: T.apron ? Tx.table.spanOkApron(Math.round(T.span)) : Tx.table.spanOk(Math.round(T.span), MAX_SPAN) })
     } else {
       // pedestal stability
       const size = Math.max(T.L, T.W)
@@ -187,14 +188,14 @@ export const table: Template = {
       if (c.baseDia < size / 2)
         out.push({
           id: 'pedestal', severity: 'warning',
-          message: `Pedestal base Ø${c.baseDia} mm < 50% of the top (${Math.round(size)} mm) — table may tip over when someone leans on the edge.`,
-          suggestion: size / 2 <= 900 ? `Use a base disc of at least Ø${need} mm.` : 'Top too large for a single pedestal — use 4 legs or two pedestals.',
-          fix: size / 2 <= 900 ? { label: `Base Ø${need} mm`, patch: { baseDia: need } } : { label: 'Use 4 legs', patch: { tableBase: 'legs' } },
+          message: Tx.table.pedestal(c.baseDia, Math.round(size)),
+          suggestion: size / 2 <= 900 ? Tx.table.pedestalSug(need) : Tx.table.pedestalSugBig,
+          fix: size / 2 <= 900 ? { label: Tx.table.pedestalFix(need), patch: { baseDia: need } } : { label: Tx.table.use4, patch: { tableBase: 'legs' } },
         })
-      else out.push({ id: 'pedestal', severity: 'ok', message: `Pedestal base Ø${c.baseDia} mm ≥ 50% of the top.` })
+      else out.push({ id: 'pedestal', severity: 'ok', message: Tx.table.pedestalOk(c.baseDia) })
     }
     if (curved(T.shape))
-      out.push({ id: 'shape', severity: 'info', message: `${SHAPE_LABEL[T.shape]} top: cut from a ${T.L}×${T.W} mm blank on CNC or with a jigsaw + router template; use flexible edge band (${Math.round(T.P)} mm + 10%).` })
+      out.push({ id: 'shape', severity: 'info', message: Tx.table.shapeInfo(SHAPE_LABEL[T.shape], T.L, T.W, Math.round(T.P)) })
     return out
   },
 
@@ -202,37 +203,37 @@ export const table: Template = {
     const T = layout(c)
     const items: HardwareItem[] = T.pedestal
       ? [
-          { name: `Pedestal (${c.legMat} column + base disc Ø${c.baseDia} mm)`, qty: 1, unit: 'pc', price: 'pedestal' },
-          { name: 'Pedestal top plate + screws 4×30', qty: 1, unit: 'set' },
-          { name: 'Levelling glides', qty: 3, unit: 'pc' },
+          { name: Tx.table.hwPedestal(c.legMat, c.baseDia), qty: 1, unit: Tx.u.pc, price: 'pedestal' },
+          { name: Tx.table.hwPlate, qty: 1, unit: Tx.u.set },
+          { name: Tx.table.hwLevelers, qty: 3, unit: Tx.u.pc },
         ]
       : [
-          { name: `Table leg, ${c.legMat} ${T.leg}×${T.leg}×${Math.round(T.legH)} mm`, qty: 4, unit: 'pc', price: c.legMat === 'metal' ? 'tableLegMetal' : 'tableLegWood' },
-          { name: T.apron ? 'Apron corner brackets' : 'Leg mounting plates', qty: 4, unit: 'pc' },
-          { name: 'Floor glides', qty: 4, unit: 'pc' },
+          { name: Tx.table.hwLeg(c.legMat, T.leg, Math.round(T.legH)), qty: 4, unit: Tx.u.pc, price: c.legMat === 'metal' ? 'tableLegMetal' : 'tableLegWood' },
+          { name: T.apron ? Tx.table.hwApronBrackets : Tx.table.hwLegPlates, qty: 4, unit: Tx.u.pc },
+          { name: Tx.table.hwGlides, qty: 4, unit: Tx.u.pc },
         ]
-    items.push({ name: 'Screws 4×30 (top fixing)', qty: T.pedestal ? 8 : T.apron ? 12 : 16, unit: 'pc' })
+    items.push({ name: Tx.table.hwScrews, qty: T.pedestal ? 8 : T.apron ? 12 : 16, unit: Tx.u.pc })
     return items
   },
 
   getSteps(c) {
     const T = layout(c)
     return [
-      ...(T.shape === 'rect' ? [] : [`Mark the ${SHAPE_LABEL[T.shape].toLowerCase()} outline on the ${T.L}×${T.W} mm blank and cut to shape (CNC / jigsaw + router template); sand the edge smooth.`]),
-      ...(curved(T.shape) ? ['Edge-band the curved edge with flexible edge band (pre-heat, press by hand roller), trim and round the corners.'] : []),
+      ...(T.shape === 'rect' ? [] : [Tx.table.cutShape(SHAPE_LABEL[T.shape], T.L, T.W)]),
+      ...(curved(T.shape) ? [Tx.table.edgeStep] : []),
       T.pedestal
-        ? `Fix the pedestal top plate at the centre of the top underside; mount the column and the Ø${c.baseDia} mm base disc; fit levelling glides.`
+        ? Tx.table.pedestalStep(c.baseDia)
         : T.apron
-          ? `Assemble the apron frame (${Math.round(2 * T.X - T.leg)} × ${Math.round(2 * T.Z - T.leg)} mm between the legs) with corner brackets; fix the 4 ${c.legMat} legs into the corners.`
-          : `Fix the 4 leg mounting plates ${INSET} mm from the edges${curved(T.shape) ? ' (at 60% of the semi-axes)' : ''}; screw in the ${c.legMat} legs.`,
-      'Lay the top face down on a blanket, centre the base and screw it to the top from below; turn upright and level.',
+          ? Tx.table.apronStep(Math.round(2 * T.X - T.leg), Math.round(2 * T.Z - T.leg), c.legMat)
+          : Tx.table.platesStep(INSET, curved(T.shape), c.legMat),
+      Tx.table.finish,
     ]
   },
 
   summary(c) {
     const T = layout(c)
     const size = T.shape === 'round' ? `Ø${T.L}` : `${T.L}×${T.W}`
-    const base = T.pedestal ? `pedestal (${c.legMat}, base Ø${c.baseDia})` : `4 ${c.legMat} legs${T.apron ? ' + apron' : ''}`
-    return `Top: ${SHAPE_LABEL[T.shape]} ${size} mm, ${c.thickness} mm · Base: ${base} · Seats: ${c.seats} (capacity ${T.capacity})`
+    const base = T.pedestal ? Tx.table.basePedestal(c.legMat, c.baseDia) : Tx.table.baseLegs(c.legMat, T.apron)
+    return Tx.table.summary(SHAPE_LABEL[T.shape], size, c.thickness, base, c.seats, T.capacity)
   },
 }

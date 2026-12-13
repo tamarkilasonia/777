@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import { COLORS, FABRICS } from '../types'
 import { getTemplate, TEMPLATES } from '../templates'
@@ -34,14 +35,14 @@ export function validate(c: FurnitureConfig): Errors {
     if (!used.has(k)) continue
     const v = c[k]
     const [min, max] = lim[k]
-    if (!Number.isFinite(v)) e[k] = 'Required'
-    else if (v < min || v > max) e[k] = `Must be ${min}–${max}`
-    else if (INT_KEYS.includes(k) && !Number.isInteger(v)) e[k] = 'Whole number'
+    if (!Number.isFinite(v)) e[k] = T.validate.required
+    else if (v < min || v > max) e[k] = T.validate.range(min, max)
+    else if (INT_KEYS.includes(k) && !Number.isInteger(v)) e[k] = T.validate.whole
   }
-  if (used.has('ceiling') && !e.height && !e.ceiling && c.height > c.ceiling) e.height = 'Higher than the room ceiling'
-  if (!(c.type in TEMPLATES)) e.type = 'Unknown furniture type'
-  if (!c.customer.trim()) e.customer = 'Recommended'
-  if (!(c.color in COLORS)) e.color = 'Unknown color'
+  if (used.has('ceiling') && !e.height && !e.ceiling && c.height > c.ceiling) e.height = T.validate.aboveCeiling
+  if (!(c.type in TEMPLATES)) e.type = T.validate.unknownType
+  if (!c.customer.trim()) e.customer = T.validate.recommended
+  if (!(c.color in COLORS)) e.color = T.validate.unknownColor
   if (!Object.keys(e).some((k) => k !== 'customer')) Object.assign(e, tpl.validate?.(c))
   return e
 }

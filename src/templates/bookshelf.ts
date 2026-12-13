@@ -1,6 +1,7 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
-import { BACK_T, TILT_STEP, addBack, backBox, box, partList, plural, slidingGroup } from './common'
+import { BACK_T, TILT_STEP, addBack, backBox, box, partList, slidingGroup } from './common'
 
 /*
  * Bookshelf (სტელაჟი): open shelves or 2 sliding glass doors.
@@ -43,25 +44,25 @@ const spanOf = (c: FurnitureConfig, dividers: number) => layout({ ...c, dividers
 
 export const bookshelf: Template = {
   id: 'bookshelf',
-  label: 'Bookshelf',
-  labelKa: 'სტელაჟი',
+  label: T.types.bookshelf,
+  labelKa: T.types.bookshelf,
   keywords: /bookshel|bookcase|shelving unit|shelf unit|სტელაჟ|წიგნების თარო/,
   defaults: { height: 2000, width: 800, depth: 300, doors: 0, shelves: 4, drawers: 0, hanging: false, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'ceiling', 'shelves', 'dividers', 'back', 'front'],
-  fieldLabels: { shelves: 'Shelves / section' },
+  fieldLabels: { shelves: T.bookshelf.shelvesLabel },
   limits: { height: [300, 2800], width: [300, 2400], depth: [200, 500], shelves: [0, 12], dividers: [0, 6] },
-  validate: (c) => (c.front === 'glass' && c.depth - (c.back ? BACK_T : 0) - TRACK_ZONE < 150 ? { depth: 'Too shallow for glass tracks' } : {}),
+  validate: (c) => (c.front === 'glass' && c.depth - (c.back ? BACK_T : 0) - TRACK_ZONE < 150 ? { depth: T.bookshelf.tooShallow } : {}),
 
   getParts(c) {
     const L = layout(c)
     const { list, add } = partList()
-    add('Side panel', 2, L.H, L.carcD, L.t)
-    add('Top', 1, L.innerW, L.carcD, L.t)
-    add('Bottom', 1, L.innerW, L.carcD, L.t)
-    add('Divider', L.nd, L.innerH, L.inD, L.t)
-    add('Shelf', L.total, L.secW - 2, L.inD - SETBACK, L.t)
+    add(T.common.side, 2, L.H, L.carcD, L.t)
+    add(T.common.top, 1, L.innerW, L.carcD, L.t)
+    add(T.common.bottom, 1, L.innerW, L.carcD, L.t)
+    add(T.common.divider, L.nd, L.innerH, L.inD, L.t)
+    add(T.common.shelf, L.total, L.secW - 2, L.inD - SETBACK, L.t)
     if (c.back) addBack(add, L.H, L.W)
-    if (L.glass) add('Sliding glass panel', 2, L.glassH, L.glassW, GLASS_T, 'Glass', 'none')
+    if (L.glass) add(T.bookshelf.glassPanel, 2, L.glassH, L.glassW, GLASS_T, 'Glass', 'none')
     return list
   },
 
@@ -97,29 +98,29 @@ export const bookshelf: Template = {
       while (k < 6 && spanOf(c, k) > MAX_SPAN) k++
       out.push({
         id: 'span', severity: 'warning',
-        message: `Shelf span ${Math.round(L.secW)} mm > ${MAX_SPAN} mm — books are heavy, ${c.thickness} mm shelves will sag.`,
-        suggestion: `Add ${plural(k - c.dividers, 'divider')} (span ≈ ${Math.round(spanOf(c, k))} mm).`,
-        fix: k !== c.dividers ? { label: `${plural(k, 'divider')}`, patch: { dividers: k } } : undefined,
+        message: T.bookshelf.span(Math.round(L.secW), MAX_SPAN, c.thickness),
+        suggestion: T.bookshelf.spanSug(k - c.dividers, Math.round(spanOf(c, k))),
+        fix: k !== c.dividers ? { label: T.bookshelf.spanFix(k), patch: { dividers: k } } : undefined,
       })
-    } else if (L.total > 0) out.push({ id: 'span', severity: 'ok', message: `Shelf span ${Math.round(L.secW)} mm ≤ ${MAX_SPAN} mm.` })
+    } else if (L.total > 0) out.push({ id: 'span', severity: 'ok', message: T.bookshelf.spanOk(Math.round(L.secW), MAX_SPAN) })
     if (c.height > ANTI_TIP_H)
       out.push({
         id: 'antitip', severity: 'warning',
-        message: `Height ${c.height} mm > ${ANTI_TIP_H} mm — tall and shallow, tips over when loaded.`,
-        suggestion: 'Anti-tip wall fixing required (bracket added to hardware).',
+        message: T.bookshelf.antiTip(c.height, ANTI_TIP_H),
+        suggestion: T.bookshelf.antiTipSug,
       })
     if (!c.back)
       out.push({
         id: 'racking', severity: 'info',
-        message: 'No back panel — the frame can rack sideways.',
-        suggestion: 'Fix at least one shelf with confirmat screws, or add the HDF back.',
-        fix: { label: 'Add back', patch: { back: true } },
+        message: T.bookshelf.racking,
+        suggestion: T.bookshelf.rackingSug,
+        fix: { label: T.bookshelf.addBack, patch: { back: true } },
       })
     if (L.glass)
       out.push({
         id: 'glass', severity: 'info',
-        message: `Sliding glass: 2 × ${Math.round(L.glassW)}×${Math.round(L.glassH)} mm, 4 mm. Shelves/dividers set back ${TRACK_ZONE} mm for the tracks.`,
-        suggestion: 'Order glass with polished edges; use tempered glass for panels over 1 m².',
+        message: T.bookshelf.glass(Math.round(L.glassW), Math.round(L.glassH), TRACK_ZONE),
+        suggestion: T.bookshelf.glassSug,
       })
     return out
   },
@@ -127,27 +128,27 @@ export const bookshelf: Template = {
   getHardware(c) {
     const L = layout(c)
     return [
-      { name: 'Shelf supports', qty: L.total * 4, unit: 'pc' },
-      { name: 'Aluminium sliding track (top + bottom)', qty: L.glass ? Math.round(2 * L.innerW) / 1000 : 0, unit: 'm', price: 'track' },
-      { name: 'Anti-tip wall bracket', qty: c.height > ANTI_TIP_H ? 1 : 0, unit: 'set' },
-      { name: 'Confirmat screws 7×50', qty: 8 + L.nd * 4, unit: 'pc' },
-      { name: 'Back panel nails', qty: c.back ? Math.ceil((2 * (c.height + c.width)) / 120) : 0, unit: 'pc' },
+      { name: T.common.shelfSupports, qty: L.total * 4, unit: T.u.pc },
+      { name: T.bookshelf.track, qty: L.glass ? Math.round(2 * L.innerW) / 1000 : 0, unit: T.u.m, price: 'track' },
+      { name: T.common.antiTip, qty: c.height > ANTI_TIP_H ? 1 : 0, unit: T.u.set },
+      { name: T.common.confirmat, qty: 8 + L.nd * 4, unit: T.u.pc },
+      { name: T.common.nails, qty: c.back ? Math.ceil((2 * (c.height + c.width)) / 120) : 0, unit: T.u.pc },
     ]
   },
 
   getSteps(c) {
     const L = layout(c)
     return [
-      `Drill shelf-pin rows in sides${L.nd ? ' and dividers' : ''}; confirmat holes for top/bottom${L.nd ? '/dividers' : ''}.`,
-      'Assemble carcass lying down: sides + top + bottom (between sides) with confirmat screws.',
-      ...(L.nd ? [`Fit ${plural(L.nd, 'divider')} at ${L.secX.slice(1).map((x) => Math.round(x - L.t)).join(', ')} mm from the left outer edge${L.glass ? `, flush with the back (${TRACK_ZONE} mm clear at the front)` : ''}.`] : []),
-      c.back ? 'Check diagonals (±2 mm), nail the 3 mm HDF back.' : 'Check diagonals (±2 mm); fix one shelf with confirmat screws against racking.',
+      T.bookshelf.drill(L.nd > 0),
+      T.bookshelf.assemble,
+      ...(L.nd ? [T.bookshelf.dividers(L.nd, L.secX.slice(1).map((x) => Math.round(x - L.t)).join(', '), L.glass, TRACK_ZONE)] : []),
+      c.back ? T.bookshelf.backYes : T.bookshelf.backNo,
       ...(c.height > 1500 ? [TILT_STEP] : []),
-      ...(L.total ? [`Insert ${plural(L.total, 'shelf', 'shelves')} on pins (${L.total * 4} supports).`] : []),
-      ...(L.glass ? [`Screw the aluminium tracks under the top and on the bottom (${Math.round(L.innerW)} mm each); lift in the 2 glass panels (left in the back channel, right in the front), check they slide freely.`] : []),
-      ...(c.height > ANTI_TIP_H ? ['On site: fix to the wall with the anti-tip bracket before loading.'] : []),
+      ...(L.total ? [T.common.shelvesStep(L.total, L.total * 4)] : []),
+      ...(L.glass ? [T.bookshelf.glassStep(Math.round(L.innerW))] : []),
+      ...(c.height > ANTI_TIP_H ? [T.bookshelf.onSite] : []),
     ]
   },
 
-  summary: (c) => `Sections: ${c.dividers + 1} · Shelves: ${c.shelves * (c.dividers + 1)} · Back: ${c.back ? 'yes' : 'no'} · Front: ${c.front === 'glass' ? 'sliding glass' : 'open'}`,
+  summary: (c) => T.bookshelf.summary(c.dividers + 1, c.shelves * (c.dividers + 1), c.back, c.front === 'glass'),
 }

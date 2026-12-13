@@ -1,6 +1,7 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
-import { addDrawerBoxes, box, drawerGroup, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
+import { addDrawerBoxes, box, drawerGroup, drawerSides3D, handleH, partList, slideLenFor } from './common'
 
 /*
  * Desk (მაგიდა): top on two full-depth side panels, modesty panel between the sides.
@@ -31,25 +32,25 @@ function layout(c: FurnitureConfig) {
 
 export const desk: Template = {
   id: 'desk',
-  label: 'Desk',
-  labelKa: 'მაგიდა',
+  label: T.types.desk,
+  labelKa: T.types.desk,
   keywords: /\bdesk\b|writing table|computer table|office table|საწერ|კომპიუტერის მაგიდ|სამუშაო მაგიდ/,
   defaults: { height: 750, width: 1400, depth: 700, doors: 0, shelves: 0, drawers: 3, hanging: false, back: false, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'drawers'],
-  fieldLabels: { drawers: 'Drawers (unit)' },
+  fieldLabels: { drawers: T.desk.drawersLabel },
   limits: { height: [600, 900], width: [600, 2400], depth: [400, 1000], drawers: [0, 4] },
-  validate: (c) => (c.drawers > 0 && c.width < UNIT_W + 600 ? { drawers: `Desk too narrow for a ${UNIT_W} mm drawer unit` } : {}),
+  validate: (c) => (c.drawers > 0 && c.width < UNIT_W + 600 ? { drawers: T.desk.tooNarrow(UNIT_W) } : {}),
 
   getParts(c) {
     const L = layout(c)
     const { list, add } = partList()
-    add('Desk top', 1, L.W, L.D, L.t, 'DSP', 'all')
-    add('Side panel', 2, L.legH, L.D, L.t, 'DSP', 'all')
-    add('Modesty panel', 1, (L.n > 0 ? L.unitX : L.W - L.t) - L.t, MODESTY_H, L.t)
+    add(T.desk.top, 1, L.W, L.D, L.t, 'DSP', 'all')
+    add(T.common.side, 2, L.legH, L.D, L.t, 'DSP', 'all')
+    add(T.desk.modesty, 1, (L.n > 0 ? L.unitX : L.W - L.t) - L.t, MODESTY_H, L.t)
     if (L.n > 0) {
-      add('Unit side panel', 1, L.legH, L.unitD, L.t)
-      add('Unit bottom', 1, UNIT_W, L.unitD, L.t)
-      add('Drawer front', L.n, UNIT_W - 4, FRONT_H, L.t, 'DSP', 'all')
+      add(T.desk.unitSide, 1, L.legH, L.unitD, L.t)
+      add(T.desk.unitBottom, 1, UNIT_W, L.unitD, L.t)
+      add(T.common.drawerFront, L.n, UNIT_W - 4, FRONT_H, L.t, 'DSP', 'all')
       addDrawerBoxes(add, L.n, UNIT_W, L.slideLen, BOX_H, L.t)
     }
     return list
@@ -86,34 +87,34 @@ export const desk: Template = {
       const withUnit = layout({ ...c, drawers: 3 }).span
       out.push({
         id: 'span', severity: 'warning',
-        message: `Top span ${Math.round(L.span)} mm > ${MAX_SPAN} mm without support — ${c.thickness} mm top will sag.`,
-        suggestion: c.drawers === 0 && withUnit <= MAX_SPAN ? 'Add the drawer unit (its side panel supports the top), or use a 25 mm top / steel stiffener.' : 'Add a middle support panel or a steel stiffener under the top.',
-        fix: c.drawers === 0 && withUnit <= MAX_SPAN ? { label: 'Add drawer unit', patch: { drawers: 3 } } : undefined,
+        message: T.desk.span(Math.round(L.span), MAX_SPAN, c.thickness),
+        suggestion: c.drawers === 0 && withUnit <= MAX_SPAN ? T.desk.spanSugUnit : T.desk.spanSug,
+        fix: c.drawers === 0 && withUnit <= MAX_SPAN ? { label: T.desk.addUnit, patch: { drawers: 3 } } : undefined,
       })
-    } else out.push({ id: 'span', severity: 'ok', message: `Top span ${Math.round(L.span)} mm ≤ ${MAX_SPAN} mm.` })
+    } else out.push({ id: 'span', severity: 'ok', message: T.desk.spanOk(Math.round(L.span), MAX_SPAN) })
     return out
   },
 
   getHardware(c) {
     const L = layout(c)
     return [
-      { name: 'Handle', qty: L.n, unit: 'pc', price: 'handle' },
-      { name: `Drawer slides ${L.slideLen} mm`, qty: L.n, unit: 'pair', price: 'slide' },
-      { name: 'Floor glides', qty: L.n ? 6 : 4, unit: 'pc' },
-      { name: 'Confirmat screws 7×50', qty: 8 + (L.n ? 8 : 0) + L.n * 4, unit: 'pc' },
-      { name: 'Top fixing brackets', qty: L.n ? 6 : 4, unit: 'pc' },
+      { name: T.common.handle, qty: L.n, unit: T.u.pc, price: 'handle' },
+      { name: T.common.slides(L.slideLen), qty: L.n, unit: T.u.pair, price: 'slide' },
+      { name: T.desk.glides, qty: L.n ? 6 : 4, unit: T.u.pc },
+      { name: T.common.confirmat, qty: 8 + (L.n ? 8 : 0) + L.n * 4, unit: T.u.pc },
+      { name: T.desk.brackets, qty: L.n ? 6 : 4, unit: T.u.pc },
     ]
   },
 
   getSteps(c) {
     const L = layout(c)
     return [
-      `Drill: confirmat holes in sides for the modesty panel${L.n ? `; slide holes (${L.slideLen} mm) in the right side and unit side` : ''}.`,
-      'Assemble the frame lying down: side panels + modesty panel (50 mm from the back edge).',
-      ...(L.n ? [`Fit the unit side at ${Math.round(L.unitX)} mm from the left and the unit bottom; mount ${L.n} pair(s) of slides, assemble ${plural(L.n, 'drawer')}, fit fronts and handles.`] : []),
-      `Turn upright, fix the top with ${L.n ? 6 : 4} brackets from below; fit floor glides.`,
+      T.desk.drill(L.n, L.slideLen),
+      T.desk.frame,
+      ...(L.n ? [T.desk.unit(Math.round(L.unitX), L.n)] : []),
+      T.desk.topStep(L.n ? 6 : 4),
     ]
   },
 
-  summary: (c) => `Drawer unit: ${c.drawers ? `${c.drawers} drawers` : 'none'} · Top span: ${Math.round(layout(c).span)} mm`,
+  summary: (c) => T.desk.summary(c.drawers, Math.round(layout(c).span)),
 }

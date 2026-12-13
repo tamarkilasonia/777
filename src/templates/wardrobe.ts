@@ -1,8 +1,9 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import type { Check, HardwareItem, Shape, Template } from './types'
 import {
   BACK_T, DOOR_GAP, SHELF_SETBACK, addBack, addDrawerBoxes, backBox, box, drawerSides3D, handleH, handleV,
-  TILT_STEP, doorGroup, drawerGroup, hingeInfo, hingesPerDoor, partList, plural, slideLenFor,
+  TILT_STEP, doorGroup, drawerGroup, hingeInfo, hingesPerDoor, partList, slideLenFor,
 } from './common'
 
 /*
@@ -84,32 +85,32 @@ const maxShelfSpan = (c: FurnitureConfig) => Math.max(0, ...buildLayout(c).secti
 
 export const wardrobe: Template = {
   id: 'wardrobe',
-  label: 'Wardrobe',
-  labelKa: 'კარადა',
+  label: T.types.wardrobe,
+  labelKa: T.types.wardrobe,
   keywords: /wardrobe|closet|armoire|კარად|გარდერობ/,
   defaults: { height: 2200, width: 1800, depth: 600, doors: 3, shelves: 5, drawers: 2, hanging: true, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'ceiling', 'doors', 'shelves', 'drawers', 'hanging'],
   limits: { height: [600, 3000], width: [300, 4000], depth: [300, 900], doors: [1, 8], shelves: [0, 30], drawers: [0, 6] },
-  validate: (c) => (c.drawers * DRAWER_PITCH > c.height * 0.6 ? { drawers: 'Too many drawers for this height' } : {}),
+  validate: (c) => (c.drawers * DRAWER_PITCH > c.height * 0.6 ? { drawers: T.wardrobe.tooManyDrawers } : {}),
   sanitize: (c) => ({ ...c, drawers: Math.min(c.drawers, Math.floor((c.height * 0.6) / DRAWER_PITCH)) }),
 
   getParts(c) {
     const L = buildLayout(c)
     const { list, add } = partList()
     const t = L.t
-    add('Side panel', 2, L.H, L.carcD, t)
-    add('Top', 1, L.innerW, L.carcD, t)
-    add('Bottom', 1, L.innerW, L.carcD, t)
-    add('Divider', L.dividerXs.length, L.H - 2 * t, L.carcD, t)
+    add(T.common.side, 2, L.H, L.carcD, t)
+    add(T.common.top, 1, L.innerW, L.carcD, t)
+    add(T.common.bottom, 1, L.innerW, L.carcD, t)
+    add(T.common.divider, L.dividerXs.length, L.H - 2 * t, L.carcD, t)
     const shelfGroups = new Map<number, number>()
     for (const s of L.sections) if (s.shelfYs.length) {
       const len = Math.round(s.width - 2)
       shelfGroups.set(len, (shelfGroups.get(len) ?? 0) + s.shelfYs.length)
     }
-    for (const [len, qty] of shelfGroups) add('Shelf', qty, len, L.carcD - SHELF_SETBACK, t)
-    add('Door', L.doors.length, L.doorH, L.doors[0].width, t, 'DSP', 'all')
+    for (const [len, qty] of shelfGroups) add(T.common.shelf, qty, len, L.carcD - SHELF_SETBACK, t)
+    add(T.common.door, L.doors.length, L.doorH, L.doors[0].width, t, 'DSP', 'all')
     const s0 = L.sections[0]
-    add('Drawer front', s0.drawers, s0.width - 4, DRAWER_FRONT_H, t, 'DSP', 'all')
+    add(T.common.drawerFront, s0.drawers, s0.width - 4, DRAWER_FRONT_H, t, 'DSP', 'all')
     addDrawerBoxes(add, s0.drawers, s0.width, L.slideLen, DRAWER_BOX_H, t)
     addBack(add, L.H, L.W)
     return list
@@ -156,12 +157,12 @@ export const wardrobe: Template = {
       const ok = maxShelfSpan({ ...c, doors }) <= MAX_SHELF_SPAN
       out.push({
         id: 'span', severity: 'warning',
-        message: `Shelf span ${sagging.map((s) => Math.round(s.width)).join(', ')} mm > ${MAX_SHELF_SPAN} mm — ${c.thickness} mm DSP shelves will sag.`,
-        suggestion: ok ? `Add a divider: use ${doors} doors (adds ${Math.ceil(doors / 2) - 1 - L.dividerXs.length} divider).` : 'Add a vertical divider or use thicker shelves.',
-        fix: ok && doors !== c.doors ? { label: `Use ${doors} doors`, patch: { doors } } : undefined,
+        message: T.wardrobe.span(sagging.map((s) => Math.round(s.width)).join(', '), MAX_SHELF_SPAN, c.thickness),
+        suggestion: ok ? T.wardrobe.spanSug(doors, Math.ceil(doors / 2) - 1 - L.dividerXs.length) : T.wardrobe.spanSugAlt,
+        fix: ok && doors !== c.doors ? { label: T.common.useDoors(doors), patch: { doors } } : undefined,
       })
     } else if (L.sections.some((s) => s.shelfYs.length)) {
-      out.push({ id: 'span', severity: 'ok', message: `Shelf spans ≤ ${MAX_SHELF_SPAN} mm.` })
+      out.push({ id: 'span', severity: 'ok', message: T.wardrobe.spanOk(MAX_SHELF_SPAN) })
     }
     out.push(hingeInfo(L.doorH, c.doors))
     const doorW = L.doors[0].width
@@ -170,26 +171,26 @@ export const wardrobe: Template = {
       while (k < 8 && (c.width - 2 - 2 * (k - 1)) / k > MAX_DOOR_W) k++
       out.push({
         id: 'doorw', severity: 'warning',
-        message: `Door width ${Math.round(doorW)} mm > ${MAX_DOOR_W} mm — heavy door, hinge overload and large swing.`,
-        suggestion: `Use ${k} doors (≈ ${Math.round((c.width - 2 - 2 * (k - 1)) / k)} mm each).`,
-        fix: k !== c.doors ? { label: `Use ${k} doors`, patch: { doors: k } } : undefined,
+        message: T.wardrobe.door(Math.round(doorW), MAX_DOOR_W),
+        suggestion: T.wardrobe.doorSug(k, Math.round((c.width - 2 - 2 * (k - 1)) / k)),
+        fix: k !== c.doors ? { label: T.common.useDoors(k), patch: { doors: k } } : undefined,
       })
     } else {
-      out.push({ id: 'doorw', severity: 'ok', message: `Door width ${Math.round(doorW)} mm ≤ ${MAX_DOOR_W} mm.` })
+      out.push({ id: 'doorw', severity: 'ok', message: T.wardrobe.doorOk(Math.round(doorW), MAX_DOOR_W) })
     }
     if (L.shelvesDropped)
       out.push({
         id: 'dropped', severity: 'warning',
-        message: `Only one section and it is hanging — ${L.shelvesDropped} shelves are ignored.`,
-        suggestion: 'Add doors (more sections) or turn off the hanging section.',
-        fix: { label: 'Use 3 doors', patch: { doors: Math.max(3, c.doors) } },
+        message: T.wardrobe.dropped(L.shelvesDropped),
+        suggestion: T.wardrobe.droppedSug,
+        fix: { label: T.common.useDoors(Math.max(3, c.doors)), patch: { doors: Math.max(3, c.doors) } },
       })
     const hs = L.sections.find((s) => s.hanging)
     if (hs && L.railY - hs.zoneBottom < 1000)
       out.push({
         id: 'hangh', severity: 'warning',
-        message: `Only ${Math.round(L.railY - hs.zoneBottom)} mm free below the rail — too short for shirts (≥ 1000 mm).`,
-        suggestion: 'Move drawers to another section (add doors) or reduce drawer count.',
+        message: T.wardrobe.hang(Math.round(L.railY - hs.zoneBottom)),
+        suggestion: T.wardrobe.hangSug,
       })
     return out
   },
@@ -200,14 +201,14 @@ export const wardrobe: Template = {
     const hang = L.sections.find((s) => s.hanging)
     const hpd = hingesPerDoor(L.doorH)
     return [
-      { name: `Hinge, 110° clip-on (${hpd} per door)`, qty: c.doors * hpd, unit: 'pc', price: 'hinge' },
-      { name: 'Handle', qty: c.doors + c.drawers, unit: 'pc', price: 'handle' },
-      { name: `Drawer slides ${L.slideLen} mm`, qty: c.drawers, unit: 'pair', price: 'slide' },
-      { name: 'Hanging rail Ø25', qty: hang ? Math.round(hang.width) / 1000 : 0, unit: 'm' },
-      { name: 'Rail holders', qty: hang ? 2 : 0, unit: 'pc' },
-      { name: 'Shelf supports', qty: shelves * 4, unit: 'pc' },
-      { name: 'Confirmat screws 7×50', qty: 8 + L.dividerXs.length * 4 + c.drawers * 4, unit: 'pc' },
-      { name: 'Back panel nails', qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: 'pc' },
+      { name: T.common.hinge(hpd), qty: c.doors * hpd, unit: T.u.pc, price: 'hinge' },
+      { name: T.common.handle, qty: c.doors + c.drawers, unit: T.u.pc, price: 'handle' },
+      { name: T.common.slides(L.slideLen), qty: c.drawers, unit: T.u.pair, price: 'slide' },
+      { name: T.wardrobe.rail, qty: hang ? Math.round(hang.width) / 1000 : 0, unit: T.u.m },
+      { name: T.wardrobe.railHolders, qty: hang ? 2 : 0, unit: T.u.pc },
+      { name: T.common.shelfSupports, qty: shelves * 4, unit: T.u.pc },
+      { name: T.common.confirmat, qty: 8 + L.dividerXs.length * 4 + c.drawers * 4, unit: T.u.pc },
+      { name: T.common.nails, qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: T.u.pc },
     ]
   },
 
@@ -216,21 +217,21 @@ export const wardrobe: Template = {
     const shelves = L.sections.reduce((s, x) => s + x.shelfYs.length, 0)
     const hang = L.sections.find((s) => s.hanging)
     return [
-      `Drill: 35 mm hinge cups — ${ctx.hinges / Math.max(1, c.doors)} per door; hinge plates on sides${L.dividerXs.length ? '/dividers' : ''}${shelves ? '; shelf-pin holes' : ''}${c.drawers ? `; slide holes in section 1 (${c.drawers} × ${L.slideLen} mm)` : ''}.`,
-      'Assemble carcass lying on its back: sides + top + bottom (top/bottom between sides) with confirmat screws.',
-      ...(L.dividerXs.length ? [`Fit ${plural(L.dividerXs.length, 'divider')} at ${L.dividerXs.map((x) => Math.round(x)).join(', ')} mm from the left outer edge.`] : []),
-      `Check both diagonals are equal (±2 mm), then nail the 3 mm HDF back${Math.ceil((c.width - 4) / 2070) > 1 ? ' (split, joint on a divider)' : ''}.`,
+      T.wardrobe.drill(ctx.hinges / Math.max(1, c.doors), L.dividerXs.length > 0, shelves > 0, c.drawers, L.slideLen),
+      T.wardrobe.assemble,
+      ...(L.dividerXs.length ? [T.wardrobe.dividers(L.dividerXs.length, L.dividerXs.map((x) => Math.round(x)).join(', '))] : []),
+      T.wardrobe.back(Math.ceil((c.width - 4) / 2070) > 1),
       TILT_STEP,
-      ...(c.drawers ? [`Mount ${c.drawers} pair(s) of slides in section 1; assemble ${plural(c.drawers, 'drawer box', 'drawer boxes')} and fit fronts and handles.`] : []),
-      ...(shelves ? [`Insert ${plural(shelves, 'shelf', 'shelves')} on pins (${shelves * 4} supports).`] : []),
-      ...(hang ? [`Mount hanging rail (${Math.round(hang.width)} mm) at ${Math.round(L.railY)} mm from the floor.`] : []),
-      `Hang ${c.doors} doors, adjust to 2 mm gaps, mount ${c.doors} handles.`,
+      ...(c.drawers ? [T.wardrobe.drawers(c.drawers)] : []),
+      ...(shelves ? [T.common.shelvesStep(shelves, shelves * 4)] : []),
+      ...(hang ? [T.wardrobe.railStep(Math.round(hang.width), Math.round(L.railY))] : []),
+      T.wardrobe.doors(c.doors),
     ]
   },
 
   summary(c) {
     const L = buildLayout(c)
     const shelves = L.sections.reduce((s, x) => s + x.shelfYs.length, 0)
-    return `Doors: ${c.doors} · Shelves: ${shelves} · Drawers: ${c.drawers} · Hanging: ${c.hanging ? 'yes' : 'no'}`
+    return T.wardrobe.summary(c.doors, shelves, c.drawers, c.hanging)
   },
 }

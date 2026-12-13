@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import { getTemplate } from '../templates'
 import type { Check } from '../templates/types'
@@ -20,20 +21,20 @@ export function runChecks(c: FurnitureConfig, est: Estimate): Check[] {
       const lower = Math.round((c.height * 0.3) / 10) * 10
       out.push({
         id: 'tilt', severity: 'error',
-        message: `Can't be stood up during assembly: tilt diagonal ${Math.round(diag)} mm > ceiling ${c.ceiling} mm.`,
-        suggestion: `Reduce height to ≤ ${maxH} mm, or build two stacked modules (e.g. ${c.height - lower} + ${lower} mm).`,
-        fix: maxH >= 300 ? { label: `Set height ${maxH}`, patch: { height: maxH } } : undefined,
+        message: T.checks.tilt(Math.round(diag), c.ceiling),
+        suggestion: T.checks.tiltSug(maxH, c.height - lower, lower),
+        fix: maxH >= 300 ? { label: T.checks.tiltFix(maxH), patch: { height: maxH } } : undefined,
       })
     } else {
-      out.push({ id: 'tilt', severity: 'ok', message: `Tilt-up OK: diagonal ${Math.round(diag)} mm ≤ ceiling ${c.ceiling} mm.` })
+      out.push({ id: 'tilt', severity: 'ok', message: T.checks.tiltOk(Math.round(diag), c.ceiling) })
     }
   }
 
   if (est.plan.oversize.length)
     out.push({
       id: 'oversize', severity: 'error',
-      message: `Part(s) larger than a 2800×2070 sheet: ${est.plan.oversize.join(', ')}.`,
-      suggestion: 'Split into two modules or reduce the dimension.',
+      message: T.checks.oversize(est.plan.oversize.join(', ')),
+      suggestion: T.checks.oversizeSug,
     })
 
   return [...out, ...tpl.getChecks(c)]

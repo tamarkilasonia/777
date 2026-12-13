@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { ReactNode } from 'react'
 import type { WardrobeConfig } from '../types'
 import { COLORS, FABRICS, type ColorKey, type FabricKey } from '../types'
@@ -73,11 +74,11 @@ export default function OrderForm(rawProps: Props) {
   const hideDepth = tpl.hideDepth?.(cfg) ?? false
   const curvedTop = cfg.tableShape === 'round' || cfg.tableShape === 'oval'
   const counts = (['doors', 'shelves', 'drawers', 'dividers', 'seats', 'cushions'] as const).filter(has)
-  const DEF_LABELS = { doors: 'Doors', shelves: 'Shelves', drawers: 'Drawers', dividers: 'Dividers', seats: 'Seats', cushions: 'Cushions' }
+  const DEF_LABELS = T.form.counts
   return (
     <div className="space-y-5 p-4">
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Furniture type</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{T.form.type}</h2>
         <div className="grid grid-cols-2 gap-1.5">
           {TYPE_ORDER.map((t) => (
             <button
@@ -85,24 +86,23 @@ export default function OrderForm(rawProps: Props) {
               onClick={() => t !== cfg.type && rawProps.onChange(withType(cfg, t))}
               className={`rounded-md border px-2 py-1.5 text-left text-xs ${cfg.type === t ? 'border-teal-500 bg-teal-50 text-teal-800 ring-1 ring-teal-500' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
             >
-              <div className="font-medium">{TEMPLATES[t].label}</div>
-              <div className="text-[11px] text-slate-400">{TEMPLATES[t].labelKa}</div>
+              <div className="font-medium leading-snug">{TEMPLATES[t].label}</div>
             </button>
           ))}
         </div>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Order</h2>
-        <Field label="Customer" error={errors.customer} soft>
-          <input className={`${input} border-slate-200`} value={cfg.customer} placeholder="Customer name" onChange={(e) => onChange({ customer: e.target.value })} />
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{T.form.order}</h2>
+        <Field label={T.form.customer} error={errors.customer} soft>
+          <input className={`${input} border-slate-200`} value={cfg.customer} placeholder={T.form.customerPh} onChange={(e) => onChange({ customer: e.target.value })} />
         </Field>
-        <Field label="Description (Georgian or English)">
+        <Field label={T.form.description}>
           <textarea
             rows={3}
             className={`${input} resize-none border-slate-200`}
             value={cfg.description}
-            placeholder="e.g. Wardrobe 2200x1800x600, 3 doors, 5 shelves, 2 drawers, hanging rail, white"
+            placeholder={T.form.descriptionPh}
             onChange={(e) => onChange({ description: e.target.value })}
           />
         </Field>
@@ -110,24 +110,24 @@ export default function OrderForm(rawProps: Props) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Dimensions</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{T.form.dims}</h2>
         <div className={`grid gap-2 ${hideDepth ? 'grid-cols-2' : 'grid-cols-3'}`}>
-          <Num {...props} k="height" label="Height" unit="mm" />
-          <Num {...props} k="width" label={lbl('width', 'Width')} unit="mm" />
-          {!hideDepth && <Num {...props} k="depth" label={lbl('depth', 'Depth')} unit="mm" />}
+          <Num {...props} k="height" label={T.form.height} unit={T.u.mm} />
+          <Num {...props} k="width" label={lbl('width', T.form.width)} unit={T.u.mm} />
+          {!hideDepth && <Num {...props} k="depth" label={lbl('depth', T.form.depth)} unit={T.u.mm} />}
         </div>
-        {has('ceiling') && <Num {...props} k="ceiling" label="Room ceiling height" unit="mm" />}
+        {has('ceiling') && <Num {...props} k="ceiling" label={T.form.ceiling} unit={T.u.mm} />}
       </section>
 
       {!tpl.upholstered && <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Material</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{T.form.material}</h2>
         <div className="grid grid-cols-2 gap-2">
-          <Field label={lbl('thickness', 'DSP thickness')}>
+          <Field label={lbl('thickness', T.form.thickness)}>
             <select className={`${input} border-slate-200`} value={cfg.thickness} onChange={(e) => onChange({ thickness: Number(e.target.value) })}>
-              {(tpl.thicknesses ?? [16, 18, 25]).map((t) => <option key={t} value={t}>{t} mm</option>)}
+              {(tpl.thicknesses ?? [16, 18, 25]).map((t) => <option key={t} value={t}>{t} {T.u.mm}</option>)}
             </select>
           </Field>
-          <Field label="Color" error={errors.color}>
+          <Field label={T.form.color} error={errors.color}>
             <select className={`${input} border-slate-200`} value={cfg.color} onChange={(e) => onChange({ color: e.target.value as ColorKey })}>
               {Object.entries(COLORS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
             </select>
@@ -147,23 +147,23 @@ export default function OrderForm(rawProps: Props) {
       </section>}
 
       <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tpl.optionsTitle ?? (tpl.upholstered ? 'Sofa options' : 'Interior')}</h2>
-        {has('tableShape') && <Seg label="Top shape" value={cfg.tableShape} options={[['rect', 'Rect.'], ['square', 'Square'], ['round', 'Round'], ['oval', 'Oval']]} onPick={(v) => onChange({ tableShape: v })} />}
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tpl.optionsTitle ?? (tpl.upholstered ? T.form.sofaOptions : T.form.interior)}</h2>
+        {has('tableShape') && <Seg label={T.form.topShape} value={cfg.tableShape} options={[['rect', T.form.shapes.rect], ['square', T.form.shapes.square], ['round', T.form.shapes.round], ['oval', T.form.shapes.oval]]} onPick={(v) => onChange({ tableShape: v })} />}
         {has('tableBase') && (curvedTop
-          ? <Seg label="Base" value={cfg.tableBase} options={[['legs', '4 legs'], ['pedestal', 'Pedestal']]} onPick={(v) => onChange({ tableBase: v })} />
-          : <p className="text-[11px] text-slate-500">Base: 4 legs <span className="text-slate-400">(pedestal available for round / oval tops)</span></p>)}
-        {has('legMat') && <Seg label={cfg.tableBase === 'pedestal' && curvedTop ? 'Column material' : 'Leg material'} value={cfg.legMat} options={[['wood', 'Wood'], ['metal', 'Metal']]} onPick={(v) => onChange({ legMat: v })} />}
-        {has('baseDia') && cfg.tableBase === 'pedestal' && curvedTop && <Num {...props} k="baseDia" label="Base disc Ø" unit="mm" />}
-        {has('sofaShape') && <Seg label="Shape" value={cfg.sofaShape} options={[['straight', 'Straight'], ['curved', 'Curved']]} onPick={(v) => onChange({ sofaShape: v })} />}
-        {has('armrests') && <Seg label="Armrests" value={cfg.armrests} options={[['rounded', 'Rounded'], ['square', 'Square']]} onPick={(v) => onChange({ armrests: v })} />}
+          ? <Seg label={T.form.base} value={cfg.tableBase} options={[['legs', T.form.legs4], ['pedestal', T.form.pedestal]]} onPick={(v) => onChange({ tableBase: v })} />
+          : <p className="text-[11px] text-slate-500">{T.form.baseHint} <span className="text-slate-400">{T.form.baseHintNote}</span></p>)}
+        {has('legMat') && <Seg label={cfg.tableBase === 'pedestal' && curvedTop ? T.form.columnMat : T.form.legMat} value={cfg.legMat} options={[['wood', T.form.wood], ['metal', T.form.metal]]} onPick={(v) => onChange({ legMat: v })} />}
+        {has('baseDia') && cfg.tableBase === 'pedestal' && curvedTop && <Num {...props} k="baseDia" label={T.form.baseDia} unit={T.u.mm} />}
+        {has('sofaShape') && <Seg label={T.form.shape} value={cfg.sofaShape} options={[['straight', T.form.straight], ['curved', T.form.curved]]} onPick={(v) => onChange({ sofaShape: v })} />}
+        {has('armrests') && <Seg label={T.form.armrests} value={cfg.armrests} options={[['rounded', T.form.rounded], ['square', T.form.square]]} onPick={(v) => onChange({ armrests: v })} />}
         {counts.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 items-end gap-2">
             {counts.map((k) => <Num key={k} {...props} k={k} label={lbl(k, DEF_LABELS[k])} />)}
           </div>
         )}
-        {has('front') && <Seg label="Front" value={cfg.front} options={[['open', 'Open'], ['glass', 'Sliding glass doors']]} onPick={(v) => onChange({ front: v })} />}
+        {has('front') && <Seg label={T.form.front} value={cfg.front} options={[['open', T.form.open], ['glass', T.form.glassDoors]]} onPick={(v) => onChange({ front: v })} />}
         {has('fabric') && (
-          <Field label={`Fabric — ${FABRICS[cfg.fabric].label}`} group>
+          <Field label={T.form.fabric(FABRICS[cfg.fabric].label)} group>
             <div className="flex gap-1.5">
               {Object.entries(FABRICS).map(([k, f]) => (
                 <button
@@ -177,10 +177,10 @@ export default function OrderForm(rawProps: Props) {
             </div>
           </Field>
         )}
-        {has('doorWidth') && <Num {...props} k="doorWidth" label="Door width (delivery)" unit="mm" />}
+        {has('doorWidth') && <Num {...props} k="doorWidth" label={T.form.doorWidth} unit={T.u.mm} />}
         {(['hanging', 'back', 'apron'] as const).filter(has).filter((k) => k !== 'apron' || !(cfg.tableBase === 'pedestal' && curvedTop)).map((k) => (
           <label key={k} className="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-            <span>{lbl(k, { hanging: 'Hanging section (rail)', back: 'Back panel (HDF)', apron: 'Apron (frame under the top)' }[k])}</span>
+            <span>{lbl(k, T.form.checks[k])}</span>
             <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={cfg[k]} onChange={(e) => onChange({ [k]: e.target.checked })} />
           </label>
         ))}

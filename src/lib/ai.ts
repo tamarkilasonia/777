@@ -1,3 +1,4 @@
+import { T } from '../i18n'
 import type { ColorKey, FurnitureType, WardrobeConfig } from '../types'
 import { COLORS, FABRICS, type FabricKey, type TableShape } from '../types'
 import { detectType, TEMPLATES } from '../templates'
@@ -233,11 +234,11 @@ export function regexParse(text: string): Extracted {
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export async function analyzeDescription(text: string): Promise<AnalyzeResult> {
-  if (!hasKey()) return { fields: regexParse(text), mode: 'demo', note: 'No API key — demo parser used.' }
+  if (!hasKey()) return { fields: regexParse(text), mode: 'demo', note: T.ai.noKey }
   try {
     return { ...(await callGemini(text)), mode: 'gemini' }
   } catch (e) {
-    return { fields: regexParse(text), mode: 'demo', note: `AI error: ${errMsg(e)} — demo parser used.` }
+    return { fields: regexParse(text), mode: 'demo', note: T.ai.error(errMsg(e)) }
   }
 }
 
@@ -296,7 +297,7 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     mode: 'demo', imageUrl: img.dataUrl, object: null, supported: true, fields: regexParse(description),
     mirror: null, hinged: false, ratio: null, notes: [], note,
   })
-  if (!hasKey()) return demo('Photo not analysed: no API key. Fields below come from the description (demo parser).')
+  if (!hasKey()) return demo(T.ai.photoNoKey)
   try {
     const { json, model } = await generateJSON([{ inlineData: { mimeType: img.mimeType, data: img.base64 } }, { text: PHOTO_PROMPT + (description.trim() || '(none)') }])
     const j = (json ?? {}) as Record<string, any>
@@ -322,19 +323,19 @@ export async function analyzeImage(img: { base64: string; dataUrl: string; mimeT
     if (j.front === 'sliding_glass') fields.front = 'glass'
     else if (j.front === 'open') fields.front = 'open'
     const hinged = j.front === 'hinged'
-    if (hinged && type === 'bookshelf') notes.push('Hinged doors on a bookshelf are not supported yet — front left as is.')
+    if (hinged && type === 'bookshelf') notes.push(T.ai.hingedBookshelf)
     if (type === 'bookshelf' && fields.shelves !== null) {
       const per = Math.round(fields.shelves / ((fields.dividers ?? 0) + 1))
-      notes.push(`${fields.shelves} shelves seen → ${per} per section.`)
+      notes.push(T.ai.shelvesSeen(fields.shelves, per))
       fields.shelves = per
     }
     const mirror = asBool(j.mirror)
-    if (mirror) notes.push('Mirror detected — not modelled yet; add it to the order note.')
+    if (mirror) notes.push(T.ai.mirror)
     const r = j.ratio && typeof j.ratio === 'object' ? j.ratio : null
     const ratio = r && posNum(r.h) && posNum(r.w) && posNum(r.d) ? { h: r.h, w: r.w, d: r.d } : null
     return { mode: 'gemini', model, imageUrl: img.dataUrl, object, supported: type !== null, fields: pruneForType(fields), mirror: type === 'sofa' || type === 'table' ? null : mirror, hinged: hinged && type !== 'sofa' && type !== 'table', ratio, notes }
   } catch (e) {
-    return demo(`AI error: ${errMsg(e)} — photo not analysed; fields from the description (demo parser).`)
+    return demo(T.ai.photoError(errMsg(e)))
   }
 }
 

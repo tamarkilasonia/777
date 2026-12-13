@@ -1,6 +1,7 @@
+import { T } from '../i18n'
 import type { FurnitureConfig } from '../types'
 import type { Check, Shape, Template } from './types'
-import { BACK_T, DOOR_GAP, addBack, addDrawerBoxes, backBox, box, drawerGroup, drawerSides3D, handleH, partList, plural, slideLenFor } from './common'
+import { BACK_T, DOOR_GAP, addBack, addDrawerBoxes, backBox, box, drawerGroup, drawerSides3D, handleH, partList, slideLenFor } from './common'
 
 /*
  * Chest of drawers (კომოდი): drawers only.
@@ -27,22 +28,22 @@ const needsAntiTip = (c: FurnitureConfig) => c.height > ANTI_TIP_H && c.depth < 
 
 export const chest: Template = {
   id: 'chest',
-  label: 'Chest of drawers',
-  labelKa: 'კომოდი',
+  label: T.types.chest,
+  labelKa: T.types.chest,
   keywords: /chest of drawers|dresser|commode|კომოდ/,
   defaults: { height: 1050, width: 800, depth: 420, doors: 0, shelves: 0, drawers: 5, hanging: false, back: true, dividers: 0, front: 'open' },
   fields: ['height', 'width', 'depth', 'drawers'],
   limits: { height: [400, 1600], width: [300, 1600], depth: [300, 700], drawers: [1, 10] },
-  validate: (c) => (layout(c).frontH < MIN_FRONT ? { drawers: `Fronts would be < ${MIN_FRONT} mm high` } : {}),
+  validate: (c) => (layout(c).frontH < MIN_FRONT ? { drawers: T.chest.frontsTooLow(MIN_FRONT) } : {}),
   sanitize: (c) => ({ ...c, drawers: Math.max(1, Math.min(c.drawers, Math.floor((c.height - 4) / (MIN_FRONT + DOOR_GAP)))) }),
 
   getParts(c) {
     const L = layout(c)
     const { list, add } = partList()
-    add('Side panel', 2, L.H, L.carcD, L.t)
-    add('Top', 1, L.innerW, L.carcD, L.t)
-    add('Bottom', 1, L.innerW, L.carcD, L.t)
-    add('Drawer front', L.n, L.W - 2, L.frontH, L.t, 'DSP', 'all')
+    add(T.common.side, 2, L.H, L.carcD, L.t)
+    add(T.common.top, 1, L.innerW, L.carcD, L.t)
+    add(T.common.bottom, 1, L.innerW, L.carcD, L.t)
+    add(T.common.drawerFront, L.n, L.W - 2, L.frontH, L.t, 'DSP', 'all')
     addDrawerBoxes(add, L.n, L.innerW, L.slideLen, L.boxH, L.t)
     addBack(add, L.H, L.W)
     return list
@@ -72,39 +73,39 @@ export const chest: Template = {
     if (needsAntiTip(c))
       out.push({
         id: 'antitip', severity: 'warning',
-        message: `Height ${c.height} mm > ${ANTI_TIP_H} mm with depth ${c.depth} mm < ${ANTI_TIP_D} mm — anti-tip wall fixing required.`,
-        suggestion: `Supply and install an anti-tip wall bracket (added to hardware), or increase depth to ${ANTI_TIP_D} mm.`,
-        fix: { label: `Depth ${ANTI_TIP_D}`, patch: { depth: ANTI_TIP_D } },
+        message: T.chest.antiTip(c.height, ANTI_TIP_H, c.depth, ANTI_TIP_D),
+        suggestion: T.chest.antiTipSug(ANTI_TIP_D),
+        fix: { label: T.chest.antiTipFix(ANTI_TIP_D), patch: { depth: ANTI_TIP_D } },
       })
-    else out.push({ id: 'antitip', severity: 'ok', message: 'Stable proportions — no anti-tip fixing required.' })
+    else out.push({ id: 'antitip', severity: 'ok', message: T.chest.stable })
     const L = layout(c)
     if (L.innerW > 1000)
-      out.push({ id: 'drawerw', severity: 'warning', message: `Drawer width ${Math.round(L.innerW)} mm > 1000 mm — wide drawers tend to rack and jam.`, suggestion: 'Use reinforced slides or split into two columns.' })
+      out.push({ id: 'drawerw', severity: 'warning', message: T.chest.drawerW(Math.round(L.innerW)), suggestion: T.chest.drawerWSug })
     return out
   },
 
   getHardware(c) {
     const L = layout(c)
     return [
-      { name: 'Handle', qty: L.n, unit: 'pc', price: 'handle' },
-      { name: `Drawer slides ${L.slideLen} mm`, qty: L.n, unit: 'pair', price: 'slide' },
-      { name: 'Anti-tip wall bracket', qty: needsAntiTip(c) ? 1 : 0, unit: 'set' },
-      { name: 'Confirmat screws 7×50', qty: 8 + L.n * 4, unit: 'pc' },
-      { name: 'Back panel nails', qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: 'pc' },
+      { name: T.common.handle, qty: L.n, unit: T.u.pc, price: 'handle' },
+      { name: T.common.slides(L.slideLen), qty: L.n, unit: T.u.pair, price: 'slide' },
+      { name: T.common.antiTip, qty: needsAntiTip(c) ? 1 : 0, unit: T.u.set },
+      { name: T.common.confirmat, qty: 8 + L.n * 4, unit: T.u.pc },
+      { name: T.common.nails, qty: Math.ceil((2 * (c.height + c.width)) / 120), unit: T.u.pc },
     ]
   },
 
   getSteps(c) {
     const L = layout(c)
     return [
-      `Drill slide holes on both sides: ${plural(L.n, 'drawer')}, fronts ${Math.round(L.frontH)} mm high on a ${Math.round(L.frontH + DOOR_GAP)} mm pitch.`,
-      'Assemble carcass: sides + top + bottom (top/bottom between sides) with confirmat screws.',
-      'Check both diagonals are equal (±2 mm), then nail the 3 mm HDF back.',
-      `Mount ${L.n} pair(s) of ${L.slideLen} mm slides; assemble ${plural(L.n, 'drawer box', 'drawer boxes')} (${L.boxH} mm high).`,
-      `Fit ${L.n} fronts with 2 mm gaps, then ${L.n} handles.`,
-      ...(needsAntiTip(c) ? ['On site: fix to the wall with the anti-tip bracket before loading drawers.'] : []),
+      T.chest.drill(L.n, Math.round(L.frontH), Math.round(L.frontH + DOOR_GAP)),
+      T.chest.assemble,
+      T.common.backCheck,
+      T.chest.slides(L.n, L.slideLen, L.boxH),
+      T.chest.fronts(L.n),
+      ...(needsAntiTip(c) ? [T.chest.onSite] : []),
     ]
   },
 
-  summary: (c) => `Drawers: ${c.drawers} · Front height: ${Math.round(layout(c).frontH)} mm${needsAntiTip(c) ? ' · Anti-tip bracket required' : ''}`,
+  summary: (c) => T.chest.summary(c.drawers, Math.round(layout(c).frontH), needsAntiTip(c)),
 }

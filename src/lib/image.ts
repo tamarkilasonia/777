@@ -1,6 +1,7 @@
+import { T } from '../i18n'
 /** Resize an uploaded jpg/png in the browser to max `max` px on the long side, re-encoded as JPEG. */
 export async function resizeImage(file: File, max = 1024): Promise<{ base64: string; dataUrl: string; mimeType: string }> {
-  if (!/^image\/(jpeg|png)$/.test(file.type)) throw new Error('Please upload a JPG or PNG image')
+  if (!/^image\/(jpeg|png)$/.test(file.type)) throw new Error(T.ai.imageType)
   const bmp = await createImageBitmap(file)
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const canvas = document.createElement('canvas')

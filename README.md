@@ -26,3 +26,5 @@ Furniture types live in `src/templates/` (wardrobe, chest, kitchen, desk, dining
 
 Code map: `src/lib/calc.ts` (construction + BOM + cost), `checks.ts`, `cutting.ts`, `optimize.ts`, `ai.ts`.
 AI only extracts fields from text; all dimensions, costs and cutting are deterministic.
+
+UI language: Georgian. All user-facing strings live in `src/i18n/ka.ts`; to add English, create `en.ts` with the same shape (`Strings`) and switch the export in `src/i18n/index.ts`. Font: Noto Sans Georgian (bundled via `@fontsource/noto-sans-georgian`, works offline).
